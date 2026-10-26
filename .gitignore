@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright mcp artifacts
+.playwright-mcp/
+# sqlite
+prisma/dev.db
+prisma/dev.db-journal
+
+# backup dos originais das fotos (scripts/process-images.js)
+/public/images-originais

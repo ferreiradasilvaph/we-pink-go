@@ -1,26 +1,151 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --pink: #ff1f8e;
+  --pink-deep: #d8006f;
+  --pink-soft: #ffd3e6;
+  --blush: #ffe9f2;
+  --rosewater: #fff6fa;
+  --ink: #1f0a16;
+  --ink-soft: #5c3a4c;
+  --gold: #f2c94c;
+  --mint: #c8f5e4;
+  --white: #ffffff;
+  --sand: #fff0d8;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-pink: var(--pink);
+  --color-pink-deep: var(--pink-deep);
+  --color-pink-soft: var(--pink-soft);
+  --color-blush: var(--blush);
+  --color-rosewater: var(--rosewater);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-gold: var(--gold);
+  --color-mint: var(--mint);
+  --color-sand: var(--sand);
+
+  --font-display: var(--font-bricolage), "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --font-sans: var(--font-manrope), "Manrope", "Segoe UI", sans-serif;
+
+  --radius-blob: 2.25rem;
+  --shadow-pop: 0 18px 40px -18px rgba(216, 0, 111, 0.45);
+  --shadow-card: 0 10px 30px -16px rgba(31, 10, 22, 0.28);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--rosewater);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: var(--pink);
+  color: white;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* --- Adesivo de desconto: o elemento memorável --- */
+.sticker {
+  font-family: var(--font-display);
+  font-weight: 800;
+  background: var(--pink);
+  color: white;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  line-height: 1;
+  transform: rotate(-8deg);
+  box-shadow: 0 6px 18px -6px rgba(216, 0, 111, 0.6);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15rem;
+}
+
+.sticker--gold {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 6px 18px -6px rgba(242, 201, 76, 0.7);
+}
+
+/* --- Marquee de promoções --- */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 32s linear infinite;
+}
+.marquee:hover { animation-play-state: paused; }
+
+/* --- Hero: palavra gigante flutuando --- */
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50%      { transform: translateY(-14px) rotate(-1.5deg); }
+}
+.float { animation: float 7s ease-in-out infinite; }
+
+/* satélites do hero: flutuam em contratempo com o produto principal */
+@keyframes float-satellite {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 10px; }
+}
+.hero-satellite { animation: float-satellite 7s ease-in-out infinite; }
+.hero-satellite--front { animation-delay: -3.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .float, .hero-satellite, .marquee { animation: none; }
+}
+
+/* --- Drawer --- */
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+.drawer-enter { animation: slide-in 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.fade-in { animation: fade-in 0.25s ease-out; }
+
+@keyframes pop {
+  0%   { transform: scale(0.6); opacity: 0; }
+  70%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee, .float, .drawer-enter, .fade-in, .pop { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Padrão de bolinhas para fundos */
+.dots {
+  background-image: radial-gradient(var(--pink-soft) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
 }

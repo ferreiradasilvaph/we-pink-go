@@ -1,0 +1,237 @@
+import { prisma } from "./prisma";
+import { getShippingCents } from "./money";
+import {
+  createDotfyCheckout,
+  fromDotfyWebhook,
+  getSiteUrl,
+  type NormalizedWebhookEvent,
+  type PaymentStatus,
+} from "./dotfy";
+import type { CheckoutInput } from "./validation";
+
+export const ORDER_STATUS_LABEL: Record<PaymentStatus, string> = {
+  PENDING: "Pedido criado",
+  AWAITING_PAYMENT: "Aguardando pagamento",
+  PAID: "Pagamento aprovado",
+  FAILED: "Pagamento recusado",
+  CANCELED: "Cancelado",
+  REFUNDED: "Reembolsado",
+};
+
+export function generateOrderNumber() {
+  const t = Date.now().toString(36).toUpperCase().slice(-5);
+  const r = Math.random().toString(36).toUpperCase().slice(2, 5);
+  return `PG-${t}${r}`;
+}
+
+export async function createOrderWithCheckout(input: CheckoutInput) {
+  const ids = input.items.map((i) => i.productId);
+  const products = await prisma.product.findMany({ where: { id: { in: ids }, active: true } });
+  if (products.length !== ids.length) {
+    throw new Error("Alguns itens do carrinho não estão mais disponíveis.");
+  }
+
+  // Preços sempre recalculados a partir do banco (nunca confiar no cliente).
+  const items = input.items.map((i) => {
+    const p = products.find((x) => x.id === i.productId)!;
+    return {
+      productId: p.id,
+      name: p.name,
+      image: p.image,
+      volume: p.volume,
+      priceCents: p.priceCents,
+      quantity: i.quantity,
+      slug: p.slug,
+    };
+  });
+
+  const subtotalCents = items.reduce((a, i) => a + i.priceCents * i.quantity, 0);
+  const shippingCents = getShippingCents(subtotalCents);
+  const totalCents = subtotalCents + shippingCents;
+
+  const order = await prisma.order.create({
+    data: {
+      number: generateOrderNumber(),
+      status: "PENDING",
+      customerName: input.name,
+      customerEmail: input.email,
+      customerCpf: input.cpf.replace(/\D/g, ""),
+      customerPhone: input.phone,
+      zip: input.zip,
+      street: input.street,
+      streetNumber: input.number,
+      complement: input.complement || null,
+      district: input.district,
+      city: input.city,
+      state: input.state,
+      subtotalCents,
+      shippingCents,
+      totalCents,
+      items: {
+        create: items.map((i) => ({
+          productId: i.productId,
+          name: i.name,
+          image: i.image,
+          volume: i.volume,
+          priceCents: i.priceCents,
+          quantity: i.quantity,
+        })),
+      },
+    },
+    include: { items: true },
+  });
+
+  const site = getSiteUrl();
+  const checkout = await createDotfyCheckout({
+    orderId: order.id,
+    orderNumber: order.number,
+    amountCents: order.totalCents,
+    customer: {
+      name: order.customerName,
+      email: order.customerEmail,
+      cpf: order.customerCpf,
+      phone: order.customerPhone,
+    },
+    address: {
+      zip: order.zip,
+      street: order.street,
+      number: order.streetNumber,
+      complement: order.complement,
+      district: order.district,
+      city: order.city,
+      state: order.state,
+    },
+    items: items.map((i) => ({
+      sku: i.slug,
+      name: i.name,
+      quantity: i.quantity,
+      unitPriceCents: i.priceCents,
+    })),
+    successUrl: `${site}/pedido/${order.id}?status=success`,
+    cancelUrl: `${site}/pedido/${order.id}?status=cancel`,
+    webhookUrl: `${site}/api/webhooks/dotfy`,
+  });
+
+  const updated = await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      status: "AWAITING_PAYMENT",
+      checkoutMode: checkout.mode,
+      checkoutId: checkout.checkoutId,
+      checkoutUrl: checkout.checkoutUrl,
+    },
+  });
+
+  return { order: updated, checkoutUrl: checkout.checkoutUrl };
+}
+
+export async function getOrder(id: string) {
+  return prisma.order.findUnique({
+    where: { id },
+    include: { items: true, payments: { orderBy: { createdAt: "desc" } } },
+  });
+}
+
+/**
+ * Processa um evento de webhook já verificado: registra o pagamento e atualiza o pedido.
+ * Idempotente: o mesmo externalId atualiza o mesmo registro de Payment.
+ */
+export async function processWebhookEvent(
+  rawPayload: Record<string, unknown>,
+  signatureValid: boolean,
+) {
+  const event: NormalizedWebhookEvent = fromDotfyWebhook(rawPayload);
+
+  const log = await prisma.webhookEvent.create({
+    data: {
+      eventType: event.eventType,
+      externalId: event.externalId || null,
+      orderId: event.orderId ?? null,
+      signatureValid,
+      payload: JSON.stringify(rawPayload),
+    },
+  });
+
+  try {
+    if (!signatureValid) throw new Error("Assinatura inválida");
+    if (!event.externalId) throw new Error("Evento sem id de transação");
+
+    // Localiza o pedido pelo metadata.orderId ou pelo checkoutId.
+    const order =
+      (event.orderId && (await prisma.order.findUnique({ where: { id: event.orderId } }))) ||
+      (await prisma.order.findFirst({ where: { checkoutId: event.externalId } }));
+    if (!order) throw new Error(`Pedido não encontrado para a transação ${event.externalId}`);
+
+    const paidAt = event.status === "PAID" ? (event.paidAt ?? new Date()) : null;
+
+    await prisma.payment.upsert({
+      where: { externalId: event.externalId },
+      create: {
+        orderId: order.id,
+        externalId: event.externalId,
+        status: event.status,
+        method: event.method,
+        installments: event.installments,
+        amountCents: event.amountCents || order.totalCents,
+        feeCents: event.feeCents,
+        netCents: event.netCents,
+        cardBrand: event.cardBrand,
+        cardLast4: event.cardLast4,
+        pixQrCode: event.pixQrCode,
+        boletoUrl: event.boletoUrl,
+        rawPayload: JSON.stringify(rawPayload),
+        paidAt,
+      },
+      update: {
+        status: event.status,
+        method: event.method,
+        installments: event.installments,
+        amountCents: event.amountCents || order.totalCents,
+        feeCents: event.feeCents,
+        netCents: event.netCents,
+        cardBrand: event.cardBrand,
+        cardLast4: event.cardLast4,
+        pixQrCode: event.pixQrCode,
+        boletoUrl: event.boletoUrl,
+        rawPayload: JSON.stringify(rawPayload),
+        paidAt,
+      },
+    });
+
+    // Um pedido já pago só muda para REFUNDED.
+    const nextStatus: PaymentStatus =
+      order.status === "PAID" && event.status !== "REFUNDED" ? "PAID" : event.status;
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        status: nextStatus,
+        paidAt: nextStatus === "PAID" ? (order.paidAt ?? paidAt ?? new Date()) : order.paidAt,
+      },
+    });
+
+    if (nextStatus === "PAID" && order.status !== "PAID") {
+      // Baixa de estoque na primeira confirmação.
+      const items = await prisma.orderItem.findMany({ where: { orderId: order.id } });
+      await Promise.all(
+        items.map((i) =>
+          prisma.product.update({
+            where: { id: i.productId },
+            data: { stock: { decrement: i.quantity } },
+          }),
+        ),
+      );
+    }
+
+    await prisma.webhookEvent.update({
+      where: { id: log.id },
+      data: { orderId: order.id, processedAt: new Date() },
+    });
+
+    return { ok: true as const, orderId: order.id, status: nextStatus };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await prisma.webhookEvent.update({ where: { id: log.id }, data: { error: message } });
+    return { ok: false as const, error: message };
+  }
+}

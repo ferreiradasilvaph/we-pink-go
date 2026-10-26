@@ -1,0 +1,151 @@
+// Prisma schema — loja PinkGo
+// Banco: Postgres (Neon via Vercel) em todos os ambientes.
+// DATABASE_URL vem do `vercel env pull` (copie para o .env, o Prisma CLI só lê .env).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")          // pooled (Neon)
+  directUrl = env("DATABASE_URL_UNPOOLED") // conexão direta para migrations
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  tagline     String?
+  description String?
+  sortOrder   Int       @default(0)
+  products    Product[]
+}
+
+model Product {
+  id                 String      @id @default(cuid())
+  slug               String      @unique
+  name               String
+  tagline            String
+  description        String
+  notes              String?     // pirâmide olfativa / ingredientes-chave
+  howToUse           String?
+  volume             String
+  priceCents         Int
+  compareAtPriceCents Int?
+  image              String      // foto principal, caminho em /public/images
+  gallery            String      @default("[]") // JSON: todas as fotos do produto, em ordem
+  badge              String?     // "best seller", "novidade", "queridinho"
+  gender             String      @default("feminino") // feminino | masculino | unissex | kids
+  featured           Boolean     @default(false)
+  stock              Int         @default(100)
+  active             Boolean     @default(true)
+  categoryId         String
+  category           Category    @relation(fields: [categoryId], references: [id])
+  orderItems         OrderItem[]
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([categoryId])
+  @@index([featured])
+}
+
+// Status do pedido: PENDING | AWAITING_PAYMENT | PAID | FAILED | CANCELED | REFUNDED
+model Order {
+  id              String      @id @default(cuid())
+  number          String      @unique   // ex: PG-7K2M9Q (gerado na aplicação)
+  status          String      @default("PENDING")
+
+  customerName    String
+  customerEmail   String
+  customerCpf     String
+  customerPhone   String
+
+  zip             String
+  street          String
+  streetNumber    String
+  complement      String?
+  district        String
+  city            String
+  state           String
+
+  subtotalCents   Int
+  shippingCents   Int         @default(0)
+  discountCents   Int         @default(0)
+  totalCents      Int
+  currency        String      @default("BRL")
+
+  // Integração Dotfy
+  checkoutProvider String     @default("dotfy")
+  checkoutMode     String     @default("sandbox") // sandbox | live
+  checkoutId       String?    // id da sessão de checkout na Dotfy
+  checkoutUrl      String?
+
+  items           OrderItem[]
+  payments        Payment[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  paidAt          DateTime?
+
+  @@index([customerEmail])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  name        String
+  image       String
+  volume      String
+  priceCents  Int
+  quantity    Int
+
+  @@index([orderId])
+}
+
+// Cada transação/tentativa de pagamento capturada via webhook ou retorno da Dotfy.
+// Status: PENDING | AWAITING_PAYMENT | PAID | FAILED | CANCELED | REFUNDED
+model Payment {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider      String    @default("dotfy")
+  externalId    String    @unique   // id da transação na Dotfy
+  status        String    @default("PENDING")
+  method        String?   // pix | credit_card | boleto
+  installments  Int?
+  amountCents   Int
+  feeCents      Int?
+  netCents      Int?
+  cardBrand     String?
+  cardLast4     String?
+  pixQrCode     String?
+  boletoUrl     String?
+  rawPayload    String?   // JSON bruto recebido
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+}
+
+// Log de todos os webhooks recebidos (auditoria / reprocessamento)
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String    @default("dotfy")
+  eventType      String
+  externalId     String?
+  orderId        String?
+  signatureValid Boolean   @default(false)
+  payload        String
+  error          String?
+  processedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([externalId])
+  @@index([orderId])
+}
