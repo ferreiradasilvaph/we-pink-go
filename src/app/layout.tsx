@@ -19,6 +19,9 @@ const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
 });
 
+// Loja sempre renderizada no servidor: preços, estoque e pedidos vêm do banco a cada requisição.
+export const dynamic = "force-dynamic";
+
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME ?? "PinkGo";
 
 export const metadata: Metadata = {

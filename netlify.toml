@@ -15,3 +15,9 @@
   [headers.values]
     Referrer-Policy = "no-referrer"
     X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/pedido/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex"
