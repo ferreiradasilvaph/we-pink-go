@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
 import { getShippingCents } from "./money";
 import {
@@ -107,8 +108,9 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
       quantity: i.quantity,
       unitPriceCents: i.priceCents,
     })),
-    successUrl: `${site}/pedido/${order.id}?status=success`,
-    cancelUrl: `${site}/pedido/${order.id}?status=cancel`,
+    accessToken: order.accessToken,
+    successUrl: `${site}/pedido/${order.id}?t=${order.accessToken}&status=success`,
+    cancelUrl: `${site}/pedido/${order.id}?t=${order.accessToken}&status=cancel`,
     webhookUrl: `${site}/api/webhooks/dotfy`,
   });
 
@@ -123,6 +125,17 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
   });
 
   return { order: updated, checkoutUrl: checkout.checkoutUrl };
+}
+
+/** Pedido visível ao cliente: exige o token secreto da URL (/pedido/[id]?t=...). */
+export async function getOrderForCustomer(id: string, token: string | undefined) {
+  if (!id || !token) return null;
+  const order = await getOrder(id);
+  if (!order) return null;
+  const a = Buffer.from(order.accessToken);
+  const b = Buffer.from(token);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return order;
 }
 
 export async function getOrder(id: string) {

@@ -1,0 +1,17 @@
+# Configuração de deploy na Netlify.
+# O runtime oficial do Next.js (@netlify/plugin-nextjs) é detectado e instalado automaticamente.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Evita o download do engine do Prisma a cada build quando o cache existe
+  PRISMA_CLI_BINARY_TARGETS = "rhel-openssl-3.0.x"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex"

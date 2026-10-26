@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { QrCode, CreditCard, Barcode } from "lucide-react";
-import { getOrder } from "@/lib/orders";
+import { getOrderForCustomer } from "@/lib/orders";
+import { getDotfyMode } from "@/lib/dotfy";
 import { formatBRL, installmentCents } from "@/lib/money";
 import { simulateDotfyPaymentAction } from "@/app/actions/sandbox";
 
 export const metadata: Metadata = { title: "Checkout Dotfy (sandbox)" };
 
 export default async function SandboxCheckoutPage(props: PageProps<"/checkout/sandbox/[orderId]">) {
-  const { orderId } = await props.params;
-  const order = await getOrder(orderId);
+  if (getDotfyMode() !== "sandbox") notFound();
+  const [{ orderId }, sp] = await Promise.all([props.params, props.searchParams]);
+  const token = Array.isArray(sp.t) ? sp.t[0] : sp.t;
+  const order = await getOrderForCustomer(orderId, token);
   if (!order) notFound();
-  if (order.status === "PAID") redirect(`/pedido/${order.id}`);
+  if (order.status === "PAID") redirect(`/pedido/${order.id}?t=${order.accessToken}`);
 
   return (
     <div className="min-h-[70vh] bg-ink text-white">
@@ -47,9 +50,10 @@ export default async function SandboxCheckoutPage(props: PageProps<"/checkout/sa
           </p>
 
           <div className="grid sm:grid-cols-3 gap-4">
-            <SimButton orderId={order.id} method="pix" outcome="paid" icon={<QrCode className="size-6" />} title="Pagar com Pix" subtitle="Aprovação imediata" />
+            <SimButton orderId={order.id} token={order.accessToken} method="pix" outcome="paid" icon={<QrCode className="size-6" />} title="Pagar com Pix" subtitle="Aprovação imediata" />
             <SimButton
               orderId={order.id}
+              token={order.accessToken}
               method="credit_card"
               outcome="paid"
               installments={6}
@@ -57,19 +61,20 @@ export default async function SandboxCheckoutPage(props: PageProps<"/checkout/sa
               title="Cartão em 6x"
               subtitle={`6× ${formatBRL(installmentCents(order.totalCents))}`}
             />
-            <SimButton orderId={order.id} method="boleto" outcome="pending" icon={<Barcode className="size-6" />} title="Boleto" subtitle="Fica aguardando" />
+            <SimButton orderId={order.id} token={order.accessToken} method="boleto" outcome="pending" icon={<Barcode className="size-6" />} title="Boleto" subtitle="Fica aguardando" />
           </div>
 
           <div className="flex flex-wrap gap-3 border-t border-pink-soft pt-6">
             <form action={simulateDotfyPaymentAction}>
               <input type="hidden" name="orderId" value={order.id} />
+              <input type="hidden" name="token" value={order.accessToken} />
               <input type="hidden" name="method" value="credit_card" />
               <input type="hidden" name="outcome" value="refused" />
               <button className="h-11 px-5 rounded-full border-2 border-ink font-bold text-sm hover:bg-blush">
                 Simular cartão recusado
               </button>
             </form>
-            <a href={`/pedido/${order.id}?status=cancel`} className="h-11 px-5 inline-flex items-center rounded-full text-sm font-bold text-ink-soft hover:bg-blush">
+            <a href={`/pedido/${order.id}?t=${order.accessToken}&status=cancel`} className="h-11 px-5 inline-flex items-center rounded-full text-sm font-bold text-ink-soft hover:bg-blush">
               Desistir e voltar à loja
             </a>
           </div>
@@ -81,6 +86,7 @@ export default async function SandboxCheckoutPage(props: PageProps<"/checkout/sa
 
 function SimButton({
   orderId,
+  token,
   method,
   outcome,
   installments = 1,
@@ -89,6 +95,7 @@ function SimButton({
   subtitle,
 }: {
   orderId: string;
+  token: string;
   method: string;
   outcome: string;
   installments?: number;
@@ -99,6 +106,7 @@ function SimButton({
   return (
     <form action={simulateDotfyPaymentAction}>
       <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="token" value={token} />
       <input type="hidden" name="method" value={method} />
       <input type="hidden" name="outcome" value={outcome} />
       <input type="hidden" name="installments" value={installments} />

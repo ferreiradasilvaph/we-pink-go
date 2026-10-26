@@ -24,6 +24,7 @@ export type PaymentStatus =
 export type DotfyCheckoutInput = {
   orderId: string;
   orderNumber: string;
+  accessToken: string; // segredo da URL do pedido
   amountCents: number;
   customer: { name: string; email: string; cpf: string; phone: string };
   address: {
@@ -119,7 +120,7 @@ export async function createDotfyCheckout(input: DotfyCheckoutInput): Promise<Do
     return {
       mode,
       checkoutId: `sandbox_${input.orderId}`,
-      checkoutUrl: `/checkout/sandbox/${input.orderId}`,
+      checkoutUrl: `/checkout/sandbox/${input.orderId}?t=${input.accessToken}`,
     };
   }
 

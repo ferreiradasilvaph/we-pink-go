@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, XCircle, RotateCcw } from "lucide-react";
-import { getOrder, ORDER_STATUS_LABEL } from "@/lib/orders";
+import { getOrderForCustomer, ORDER_STATUS_LABEL } from "@/lib/orders";
 import { formatBRL } from "@/lib/money";
 import { ProductImage } from "@/components/product/ProductImage";
 import { OrderStatusWatcher, ClearCartOnPaid } from "@/components/checkout/OrderStatusWatcher";
@@ -44,8 +44,9 @@ const STATUS_UI: Record<PaymentStatus, { icon: React.ReactNode; tone: string; te
 };
 
 export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
-  const { id } = await props.params;
-  const order = await getOrder(id);
+  const [{ id }, sp] = await Promise.all([props.params, props.searchParams]);
+  const token = Array.isArray(sp.t) ? sp.t[0] : sp.t;
+  const order = await getOrderForCustomer(id, token);
   if (!order) notFound();
 
   const status = order.status as PaymentStatus;

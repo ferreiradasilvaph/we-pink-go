@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS_LABEL } from "@/lib/orders";
 import { formatBRL } from "@/lib/money";
 import type { PaymentStatus } from "@/lib/dotfy";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { adminLoginAction, adminLogoutAction } from "@/app/actions/admin";
 
 export const metadata: Metadata = { title: "Admin · Pedidos e pagamentos" };
 
@@ -18,15 +20,26 @@ const TONE: Record<string, string> = {
 
 export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">) {
   const sp = await props.searchParams;
-  const token = Array.isArray(sp.token) ? sp.token[0] : sp.token;
 
-  if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
+  if (!(await isAdminAuthenticated())) {
     return (
-      <div className="mx-auto max-w-md px-4 py-20 text-center space-y-3">
-        <h1 className="font-display font-extrabold text-3xl">Área restrita</h1>
-        <p className="text-ink-soft text-sm">
-          Acesse com <code className="bg-white px-1 rounded">/admin/pedidos?token=SEU_ADMIN_TOKEN</code> (definido no .env).
-        </p>
+      <div className="mx-auto max-w-sm px-4 py-20 space-y-5">
+        <h1 className="font-display font-extrabold text-3xl text-center">Área restrita</h1>
+        <form action={adminLoginAction} className="space-y-3">
+          <label className="block text-sm font-semibold">
+            Token de administração
+            <input
+              type="password"
+              name="token"
+              required
+              autoComplete="current-password"
+              className="mt-1 w-full h-12 rounded-2xl border border-pink-soft bg-white px-4 font-normal"
+            />
+          </label>
+          {sp.erro && <p className="text-sm text-pink-deep font-semibold">Token incorreto.</p>}
+          <button className="w-full h-12 rounded-full bg-pink text-white font-bold hover:bg-pink-deep">Entrar</button>
+        </form>
+        <p className="text-xs text-ink-soft text-center">O token é o valor de ADMIN_TOKEN nas variáveis de ambiente.</p>
       </div>
     );
   }
@@ -42,7 +55,10 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display font-extrabold text-4xl">Pedidos e pagamentos</h1>
-        <div className="flex gap-3">
+        <div className="flex gap-3 items-center">
+          <form action={adminLogoutAction}>
+            <button className="h-10 px-4 rounded-full border-2 border-ink text-sm font-bold hover:bg-blush">Sair</button>
+          </form>
           <Stat label="Pedidos pagos" value={String(totals._count)} />
           <Stat label="Receita confirmada" value={formatBRL(totals._sum.totalCents ?? 0)} />
         </div>
@@ -60,7 +76,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id} className="[&>td]:px-4 [&>td]:py-3 border-b border-pink-soft/60">
-                  <td><Link href={`/pedido/${o.id}`} className="font-bold hover:text-pink-deep">{o.number}</Link></td>
+                  <td><Link href={`/pedido/${o.id}?t=${o.accessToken}`} className="font-bold hover:text-pink-deep">{o.number}</Link></td>
                   <td>{o.customerName}<br /><span className="text-xs text-ink-soft">{o.customerEmail}</span></td>
                   <td>{o.items.reduce((a, i) => a + i.quantity, 0)}</td>
                   <td className="font-semibold">{formatBRL(o.totalCents)}</td>
@@ -90,7 +106,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
               {payments.map((p) => (
                 <tr key={p.id} className="[&>td]:px-4 [&>td]:py-3 border-b border-pink-soft/60">
                   <td className="font-mono text-xs max-w-48 truncate" title={p.externalId}>{p.externalId}</td>
-                  <td><Link href={`/pedido/${p.orderId}`} className="font-bold hover:text-pink-deep">{p.order.number}</Link></td>
+                  <td><Link href={`/pedido/${p.orderId}?t=${p.order.accessToken}`} className="font-bold hover:text-pink-deep">{p.order.number}</Link></td>
                   <td>{p.method ?? "—"}{p.installments && p.installments > 1 ? ` ${p.installments}x` : ""}</td>
                   <td className="font-semibold">{formatBRL(p.amountCents)}</td>
                   <td className="text-ink-soft">{p.feeCents != null ? formatBRL(p.feeCents) : "—"}</td>

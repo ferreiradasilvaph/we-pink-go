@@ -2,13 +2,13 @@
 
 Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream, skincare, hair, roll-on, wehot e kits.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (SQLite em dev) · Zustand · Zod · checkout Dotfy**.
+Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres/Neon) · Zustand · Zod · checkout Dotfy**.
 
 ## Rodando
 
 ```bash
 npm install
-npm run db:push     # cria o banco SQLite (prisma/dev.db)
+npm run db:migrate:deploy   # aplica as migrations no Postgres (DATABASE_URL no .env)
 npm run db:seed     # popula categorias e ~50 produtos
 npm run dev         # http://localhost:3000
 ```
@@ -47,6 +47,6 @@ prompts/                    próximos prompts em .md
 `/admin/pedidos?token=ADMIN_TOKEN` mostra pedidos, pagamentos (método, parcelas, taxa, líquido) e o log de webhooks.
 `npm run db:studio` abre o Prisma Studio.
 
-## Produção
+## Produção (Netlify)
 
-Troque o `provider` em `prisma/schema.prisma` para `postgresql`, ajuste `DATABASE_URL` e rode `npx prisma migrate deploy`.
+Hospedagem na Netlify com banco Netlify DB (Neon Postgres). Veja `docs/DEPLOY.md`.

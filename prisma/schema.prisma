@@ -54,6 +54,7 @@ model Product {
 model Order {
   id              String      @id @default(cuid())
   number          String      @unique   // ex: PG-7K2M9Q (gerado na aplicação)
+  accessToken     String      @unique @default(cuid()) // segredo da URL do pedido (/pedido/[id]?t=...)
   status          String      @default("PENDING")
 
   customerName    String
