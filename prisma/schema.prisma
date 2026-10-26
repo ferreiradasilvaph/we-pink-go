@@ -9,8 +9,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url       = env("DATABASE_URL")          // pooled (Neon)
-  directUrl = env("DATABASE_URL_UNPOOLED") // conexão direta para migrations
+  url      = env("DATABASE_URL") // em produção o cliente usa NETLIFY_DATABASE_URL (ver src/lib/prisma.ts)
 }
 
 model Category {
