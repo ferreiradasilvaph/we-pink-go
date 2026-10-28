@@ -97,3 +97,8 @@ function pct(p: Product) {
 export async function getProductsByIds(ids: string[]) {
   return prisma.product.findMany({ where: { id: { in: ids }, active: true } });
 }
+
+/** Total de produtos ativos à venda — usado em números reais de vitrine (ex.: hero). */
+export async function getActiveProductCount() {
+  return prisma.product.count({ where: { active: true } });
+}

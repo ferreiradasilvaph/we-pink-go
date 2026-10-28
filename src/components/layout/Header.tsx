@@ -4,6 +4,7 @@ import { CartButton } from "@/components/cart/CartButton";
 import { SearchForm } from "@/components/layout/SearchForm";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Logo } from "@/components/layout/Logo";
+import { BrandLink } from "@/components/layout/BrandLink";
 
 export function Header({ categories, storeName }: { categories: Category[]; storeName: string }) {
   return (
@@ -12,9 +13,9 @@ export function Header({ categories, storeName }: { categories: Category[]; stor
         <div className="flex items-center gap-4 h-16 sm:h-20">
           <MobileNav categories={categories} />
 
-          <Link href="/" className="flex items-center gap-2 shrink-0" aria-label={`${storeName} — início`}>
+          <BrandLink className="flex items-center gap-2 shrink-0" ariaLabel={`${storeName} — início`}>
             <Logo />
-          </Link>
+          </BrandLink>
 
           <div className="hidden md:block flex-1 max-w-xl mx-auto">
             <SearchForm />

@@ -104,16 +104,30 @@ h1, h2, h3, .font-display {
 }
 .float { animation: float 7s ease-in-out infinite; }
 
-/* satélites do hero: flutuam em contratempo com o produto principal */
-@keyframes float-satellite {
-  0%, 100% { translate: 0 0; }
-  50%      { translate: 0 10px; }
+/* --- Hero: esfera atrás do produto em destaque --- */
+.orb-sphere {
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.95), transparent 40%),
+    radial-gradient(circle at 72% 78%, var(--pink-deep) 0%, var(--pink) 48%, var(--pink-soft) 74%, var(--gold) 100%);
+  box-shadow:
+    inset -26px -26px 70px rgba(31, 10, 22, 0.22),
+    inset 18px 18px 50px rgba(255, 255, 255, 0.35);
 }
-.hero-satellite { animation: float-satellite 7s ease-in-out infinite; }
-.hero-satellite--front { animation-delay: -3.5s; }
+.orb-sparkle {
+  background-image: radial-gradient(white 1.4px, transparent 1.4px);
+  background-size: 26px 26px;
+  background-position: 6px 10px;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+  animation: orb-drift 18s linear infinite;
+}
+@keyframes orb-drift {
+  from { background-position: 6px 10px; }
+  to   { background-position: 6px -1110px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .float, .hero-satellite, .marquee { animation: none; }
+  .float, .marquee, .orb-sparkle { animation: none; }
 }
 
 /* --- Drawer --- */

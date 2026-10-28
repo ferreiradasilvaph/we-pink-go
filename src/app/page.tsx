@@ -4,23 +4,17 @@ import { Benefits } from "@/components/home/Benefits";
 import { DuoBanner } from "@/components/home/DuoBanner";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { SectionHeading } from "@/components/product/SectionHeading";
-import { getCategories, getFeaturedProducts, getProductsByCategory, getProductBySlug } from "@/lib/catalog";
+import {
+  getCategories,
+  getFeaturedProducts,
+  getProductsByCategory,
+  getProductBySlug,
+  getActiveProductCount,
+} from "@/lib/catalog";
 
 export default async function HomePage() {
-  const [
-    categories,
-    featured,
-    splashes,
-    perfumes,
-    creams,
-    bath,
-    hair,
-    heroProduct,
-    cleanBar,
-    silkCream,
-    heroBack,
-    heroFront,
-  ] = await Promise.all([
+  const [categories, featured, splashes, perfumes, creams, bath, hair, heroProduct, cleanBar, silkCream, productCount] =
+    await Promise.all([
       getCategories(),
       getFeaturedProducts(8),
       getProductsByCategory("body-splash", 4),
@@ -31,15 +25,14 @@ export default async function HomePage() {
       getProductBySlug("heaven-desodorante-colonia"),
       getProductBySlug("clean-bar-one-touch-silk"),
       getProductBySlug("body-cream-one-touch-silk"),
-      getProductBySlug("body-splash-ruby-rhodolite"),
-      getProductBySlug("perfect-pear-desodorante-colonia"),
+      getActiveProductCount(),
     ]);
 
   const body = [...creams, ...bath, ...hair];
 
   return (
     <div className="space-y-20 pb-10">
-      <Hero product={heroProduct} satellites={[heroBack, heroFront]} />
+      <Hero product={heroProduct} productCount={productCount} categoryCount={categories.length} />
 
       <CategoryTiles categories={categories} />
 

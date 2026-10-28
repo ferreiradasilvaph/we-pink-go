@@ -1,13 +1,18 @@
 import Link from "next/link";
 import type { Category } from "@prisma/client";
 import { Logo } from "./Logo";
+import { BrandLink } from "./BrandLink";
+import { TestimonialCarousel } from "./TestimonialCarousel";
 
 export function Footer({ categories, storeName }: { categories: Category[]; storeName: string }) {
   return (
     <footer className="mt-24 bg-ink text-white">
+      <TestimonialCarousel />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="space-y-4">
-          <Logo className="[&_span:first-child]:text-white" />
+          <BrandLink className="inline-flex" ariaLabel={`${storeName} — início`}>
+            <Logo className="[&_span:first-child]:text-white" />
+          </BrandLink>
           <p className="text-sm text-white/70 max-w-xs leading-relaxed">
             Seu único e essencial mundo rosa. Fragrâncias, hidratação e cuidados para o corpo
             com preço que cabe no bolso e cheiro que ninguém esquece.
@@ -58,7 +63,6 @@ export function Footer({ categories, storeName }: { categories: Category[]; stor
             <li>Cartão em até 6x sem juros</li>
             <li>Boleto bancário</li>
           </ul>
-          <p className="mt-6 text-xs text-white/50">Checkout seguro processado pela Dotfy.</p>
         </div>
       </div>
       <div className="border-t border-white/10">

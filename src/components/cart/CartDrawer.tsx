@@ -104,7 +104,7 @@ export function CartDrawer() {
                       {item.name}
                     </Link>
                     <p className="text-xs text-ink-soft">{item.volume}</p>
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <QuantityStepper
                         value={item.quantity}
                         onChange={(q) => setQuantity(item.productId, q)}

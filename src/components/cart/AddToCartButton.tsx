@@ -32,10 +32,18 @@ export function AddToCartButton({ product, quantity = 1, size = "sm", className 
       type="button"
       onClick={handle}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 bg-pink text-white hover:bg-pink-deep active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed ${base} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 bg-pink text-white hover:bg-pink-deep active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${base} ${className}`}
     >
-      {done ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}
-      {disabled ? "Esgotado" : done ? "No carrinho" : "Adicionar ao carrinho"}
+      {done ? <Check className="size-5 shrink-0" /> : <ShoppingBag className="size-5 shrink-0" />}
+      {disabled ? (
+        "Esgotado"
+      ) : done ? (
+        "No carrinho"
+      ) : (
+        <>
+          Adicionar<span className="hidden sm:inline">&nbsp;ao carrinho</span>
+        </>
+      )}
     </button>
   );
 }

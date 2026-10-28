@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import type { Category } from "@prisma/client";
 import { Logo } from "./Logo";
+import { BrandLink } from "./BrandLink";
 
 export function MobileNav({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
@@ -29,7 +30,9 @@ export function MobileNav({ categories }: { categories: Category[] }) {
           />
           <div className="absolute inset-y-0 left-0 w-[85%] max-w-sm bg-rosewater p-5 flex flex-col gap-6 overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between">
-              <Logo />
+              <BrandLink ariaLabel="Início" onNavigate={() => setOpen(false)}>
+                <Logo />
+              </BrandLink>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
