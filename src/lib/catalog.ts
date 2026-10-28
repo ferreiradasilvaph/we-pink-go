@@ -102,3 +102,11 @@ export async function getProductsByIds(ids: string[]) {
 export async function getActiveProductCount() {
   return prisma.product.count({ where: { active: true } });
 }
+
+/** Todos os produtos ativos, na mesma ordem natural das listas por categoria. */
+export async function getAllActiveProducts() {
+  return prisma.product.findMany({
+    where: { active: true },
+    orderBy: { createdAt: "asc" },
+  });
+}

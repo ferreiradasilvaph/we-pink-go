@@ -9,11 +9,11 @@ import {
   getFeaturedProducts,
   getProductsByCategory,
   getProductBySlug,
-  getActiveProductCount,
+  getAllActiveProducts,
 } from "@/lib/catalog";
 
 export default async function HomePage() {
-  const [categories, featured, splashes, perfumes, creams, bath, hair, heroProduct, cleanBar, silkCream, productCount] =
+  const [categories, featured, splashes, perfumes, creams, bath, hair, allProducts, cleanBar, silkCream] =
     await Promise.all([
       getCategories(),
       getFeaturedProducts(8),
@@ -22,17 +22,16 @@ export default async function HomePage() {
       getProductsByCategory("body-cream"),
       getProductsByCategory("bath-body"),
       getProductsByCategory("hair"),
-      getProductBySlug("heaven-desodorante-colonia"),
+      getAllActiveProducts(),
       getProductBySlug("clean-bar-one-touch-silk"),
       getProductBySlug("body-cream-one-touch-silk"),
-      getActiveProductCount(),
     ]);
 
   const body = [...creams, ...bath, ...hair];
 
   return (
     <div className="space-y-20 pb-10">
-      <Hero product={heroProduct} productCount={productCount} categoryCount={categories.length} />
+      <Hero products={allProducts} productCount={allProducts.length} categoryCount={categories.length} />
 
       <CategoryTiles categories={categories} />
 

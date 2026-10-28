@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, ShieldCheck, Star } from "lucide-react";
+import { TestimonialAvatar } from "./TestimonialAvatar";
 
 type Testimonial = {
   name: string;
@@ -93,25 +94,6 @@ const TESTIMONIALS: Testimonial[] = [
 ];
 
 const AUTOPLAY_MS = 6000;
-// Mesma paleta rosa/roxo/laranja usada no fallback de imagem de produto (ProductImage),
-// para os avatares com iniciais combinarem com o resto da marca.
-const HUES = [330, 340, 320, 350, 300, 15, 45, 280];
-
-function hueFromString(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
-  return HUES[h % HUES.length];
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 export function TestimonialCarousel() {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -243,7 +225,6 @@ export function TestimonialCarousel() {
         aria-label={`Depoimento ${active + 1} de ${count}`}
       >
         {TESTIMONIALS.map((t, i) => {
-          const hue = hueFromString(t.name);
           return (
             <article
               key={t.name}
@@ -251,13 +232,7 @@ export function TestimonialCarousel() {
               aria-current={i === active}
             >
               <div className="flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className="size-12 shrink-0 rounded-full grid place-items-center font-display font-extrabold text-white"
-                  style={{ background: `hsl(${hue} 70% 45%)` }}
-                >
-                  {initials(t.name)}
-                </span>
+                <TestimonialAvatar name={t.name} className="size-14 shrink-0 rounded-full ring-2 ring-pink-soft" />
                 <div className="min-w-0">
                   <p className="font-bold leading-tight truncate">{t.name}</p>
                   <p className="text-xs text-ink-soft truncate">{t.city}</p>

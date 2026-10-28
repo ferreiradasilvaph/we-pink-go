@@ -1,20 +1,19 @@
 import Link from "next/link";
 import type { Product } from "@prisma/client";
-import { ProductImage } from "@/components/product/ProductImage";
-import { DiscountSticker } from "@/components/product/PriceTag";
+import { HeroProductShowcase } from "./HeroProductShowcase";
 import { formatBRL } from "@/lib/money";
 
 /**
  * Hero: texto à esquerda, e à direita uma esfera grande que sangra para fora do
- * contêiner em telas largas — um único produto flutua como emblema no centro dela,
- * em vez da composição de vários frascos sobrepostos usada antes.
+ * contêiner em telas largas — os produtos se revezam como emblema no centro dela
+ * (ver HeroProductShowcase), em vez da composição de frascos sobrepostos usada antes.
  */
 export function Hero({
-  product,
+  products,
   productCount,
   categoryCount,
 }: {
-  product: Product | null;
+  products: Product[];
   productCount?: number;
   categoryCount?: number;
 }) {
@@ -91,53 +90,7 @@ export function Hero({
           )}
         </div>
 
-        {product && (
-          <div
-            className="relative mx-auto w-full max-w-[22rem] aspect-square lg:w-[46vw] lg:max-w-[34rem] xl:w-[40vw] lg:ml-auto"
-            style={{ marginRight: "min(0px, calc((80rem - 100vw) / 2 - 1.5rem))" }}
-          >
-            {/* halo: brilho ambiente que extravasa para fora do círculo */}
-            <div
-              aria-hidden
-              className="absolute -inset-[12%] rounded-full bg-gradient-to-br from-pink-soft via-blush to-gold/50 blur-3xl opacity-80"
-            />
-            {/* esfera: corpo com gradiente glossy + textura de pontinhos dourados */}
-            <div aria-hidden className="absolute inset-0 rounded-full overflow-hidden orb-sphere">
-              <div className="absolute inset-0 orb-sparkle" />
-            </div>
-
-            <Link
-              href={`/produto/${product.slug}`}
-              className="absolute inset-0 z-10 grid place-items-center group"
-              aria-label={`Ver ${product.name}`}
-            >
-              <div className="float relative w-[46%]">
-                <ProductImage
-                  src={product.image}
-                  alt={product.name}
-                  name={product.name}
-                  className="aspect-[4/5] w-full rounded-[2rem] shadow-pop ring-8 ring-white"
-                  sizes="(min-width: 1024px) 22vw, 40vw"
-                  priority
-                />
-                <DiscountSticker
-                  priceCents={product.priceCents}
-                  compareAtPriceCents={product.compareAtPriceCents}
-                  className="absolute -left-5 -top-4 scale-110 origin-top-left"
-                />
-              </div>
-              <div className="absolute -bottom-2 sm:bottom-2 inset-x-6 rounded-3xl bg-white/90 backdrop-blur p-3 flex items-center justify-between gap-2 shadow-card">
-                <div className="min-w-0">
-                  <p className="font-bold text-sm leading-tight line-clamp-1">{product.name}</p>
-                  <p className="text-xs text-ink-soft">{product.volume}</p>
-                </div>
-                <p className="font-display font-extrabold text-lg text-pink-deep shrink-0">
-                  {formatBRL(product.priceCents)}
-                </p>
-              </div>
-            </Link>
-          </div>
-        )}
+        <HeroProductShowcase products={products} />
       </div>
 
       <div aria-hidden className="absolute -left-40 bottom-0 size-[22rem] rounded-full bg-sand blur-3xl opacity-70" />
