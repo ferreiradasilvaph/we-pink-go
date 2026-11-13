@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useCart } from "@/store/cart";
+import { useCart } from "@pinkgo/shared/ui/store/cart";
 
 /** Recarrega a página de pedido a cada 5s enquanto o pagamento não é confirmado. */
 export function OrderStatusWatcher() {

@@ -3,7 +3,7 @@ import { requireAdminPage } from "@/lib/admin-auth";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS_LABEL } from "@/lib/orders";
-import { formatBRL } from "@/lib/money";
+import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 import type { PaymentStatus } from "@/lib/dotfy";
 import {
   postsaleResendAction,

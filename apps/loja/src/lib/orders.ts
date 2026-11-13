@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
-import { getShippingCents } from "./money";
+import { getShippingCents } from "@pinkgo/shared/ui/lib/money";
 import {
   createDotfyCheckout,
   fromDotfyWebhook,

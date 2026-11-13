@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { formatBRL } from "./money";
+import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 
 // ----------------------------------------------------------------------------
 // Pós-venda: webhook de saída disparado quando um pedido é confirmado como pago.

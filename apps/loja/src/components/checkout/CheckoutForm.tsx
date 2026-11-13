@@ -4,10 +4,10 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { startCheckoutAction, type CheckoutActionState } from "@/app/actions/checkout";
-import { useCart, cartSubtotal } from "@/store/cart";
-import { formatBRL, formatInstallments, FREE_SHIPPING_THRESHOLD_CENTS } from "@/lib/money";
+import { useCart, cartSubtotal } from "@pinkgo/shared/ui/store/cart";
+import { formatBRL, formatInstallments, FREE_SHIPPING_THRESHOLD_CENTS } from "@pinkgo/shared/ui/lib/money";
 import { BR_STATES } from "@/lib/validation";
-import { ProductImage } from "@/components/product/ProductImage";
+import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage";
 
 const initial: CheckoutActionState = {};
 

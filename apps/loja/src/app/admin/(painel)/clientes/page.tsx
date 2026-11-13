@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireAdminPage } from "@/lib/admin-auth";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { formatBRL } from "@/lib/money";
+import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 import {
   customersHref,
   parseCustomerListParams,

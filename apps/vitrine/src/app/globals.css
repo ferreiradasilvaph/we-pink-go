@@ -1,0 +1,3 @@
+@import "tailwindcss";
+@import "@pinkgo/shared/ui/styles/theme.css";
+@source "../../../../packages/shared";

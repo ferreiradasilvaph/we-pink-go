@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { QrCode, CreditCard, Barcode } from "lucide-react";
 import { getOrderForCustomer } from "@/lib/orders";
 import { getDotfyMode } from "@/lib/dotfy";
-import { formatBRL, installmentCents } from "@/lib/money";
+import { formatBRL, installmentCents } from "@pinkgo/shared/ui/lib/money";
 import { simulateDotfyPaymentAction } from "@/app/actions/sandbox";
 
 export const metadata: Metadata = { title: "Checkout Dotfy (sandbox)" };

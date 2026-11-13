@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, XCircle, RotateCcw } from "lucide-react";
 import { getOrderForCustomer, ORDER_STATUS_LABEL } from "@/lib/orders";
-import { formatBRL } from "@/lib/money";
-import { ProductImage } from "@/components/product/ProductImage";
+import { formatBRL } from "@pinkgo/shared/ui/lib/money";
+import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage";
 import { OrderStatusWatcher, ClearCartOnPaid } from "@/components/checkout/OrderStatusWatcher";
 import type { PaymentStatus } from "@/lib/dotfy";
 

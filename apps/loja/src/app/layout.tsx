@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Manrope } from "next/font/google";
 import "./globals.css";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
-import { CartDrawer } from "@/components/cart/CartDrawer";
-import { PromoMarquee } from "@/components/layout/PromoMarquee";
-import { getCategories } from "@/lib/catalog";
+import { Header } from "@pinkgo/shared/ui/components/layout/Header";
+import { Footer } from "@pinkgo/shared/ui/components/layout/Footer";
+import { CartDrawer } from "@pinkgo/shared/ui/components/cart/CartDrawer";
+import { PromoMarquee } from "@pinkgo/shared/ui/components/layout/PromoMarquee";
+import { getCategories } from "@pinkgo/shared/catalog";
+import { NewsletterForm } from "@/components/layout/NewsletterForm";
+import { AppProvider } from "@pinkgo/shared/ui/lib/app-context";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -19,7 +21,7 @@ const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
 });
 
-// Loja sempre renderizada no servidor: preços, estoque e pedidos vêm do banco a cada requisição.
+// Loja (checkout, pedido, admin): sempre no servidor; pedidos e pagamentos vêm do banco a cada requisição.
 export const dynamic = "force-dynamic";
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME ?? "PinkGo";
@@ -35,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const categories = await getCategories();
+  const categories = getCategories();
 
   return (
     <html
@@ -44,11 +46,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${manrope.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
-        <PromoMarquee />
-        <Header categories={categories} storeName={storeName} />
-        <main className="flex-1">{children}</main>
-        <Footer categories={categories} storeName={storeName} />
-        <CartDrawer />
+        <AppProvider app="loja">
+          <PromoMarquee />
+          <Header categories={categories} storeName={storeName} />
+          <main className="flex-1">{children}</main>
+          <Footer categories={categories} storeName={storeName} newsletter={<NewsletterForm />} />
+          <CartDrawer />
+        </AppProvider>
       </body>
     </html>
   );
