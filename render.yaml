@@ -44,6 +44,8 @@ services:
         sync: false
       - key: LOJA_PUBLIC_URL     # https://pinkgo-loja.onrender.com (preencher após o primeiro deploy)
         sync: false
+      - key: PROXY_SECRET       # mesmo valor em `wrangler secret put PROXY_SECRET` (prova de que a requisição veio do Worker)
+        generateValue: true
       - key: ADMIN_TOKEN
         generateValue: true
       - key: DOTFY_WEBHOOK_SECRET

@@ -7,15 +7,17 @@ export function proxy(req: NextRequest) {
     {
       host: req.headers.get("host") ?? "",
       forwardedHost: req.headers.get("x-forwarded-host"),
+      proxySecret: req.headers.get("x-pinkgo-proxy"),
       pathname: req.nextUrl.pathname,
       search: req.nextUrl.search,
     },
     process.env.CANONICAL_HOST,
+    process.env.PROXY_SECRET,
   );
   if (target) return NextResponse.redirect(target, 308);
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|loja-assets/|favicon.ico).*)"],
 };

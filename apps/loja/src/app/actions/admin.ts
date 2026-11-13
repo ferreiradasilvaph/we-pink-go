@@ -19,7 +19,8 @@ export async function adminLoginAction(formData: FormData) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
-    path: "/admin",
+    // "/" e não "/admin": o export CSV vive em /api/admin/* e precisa do cookie.
+    path: "/",
     maxAge: 60 * 60 * 12,
   });
   redirect(safeAdminNext(String(formData.get("next") ?? "")));
@@ -27,7 +28,7 @@ export async function adminLoginAction(formData: FormData) {
 
 export async function adminLogoutAction() {
   const store = await cookies();
-  store.delete({ name: ADMIN_COOKIE, path: "/admin" });
+  store.delete({ name: ADMIN_COOKIE, path: "/" });
   redirect("/admin/login");
 }
 

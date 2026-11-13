@@ -83,7 +83,8 @@ Entre os dois deploys a vitrine antiga já mostra o preço novo pela consulta de
 | `NEXT_PUBLIC_SITE_URL` | `https://www.we-pink-rosa.com.br` (links do cliente, sucesso/cancelamento do checkout) |
 | `NEXT_PUBLIC_ASSETS_URL` | `https://www.we-pink-rosa.com.br` (origem das fotos nas páginas da loja) |
 | `LOJA_PUBLIC_URL` | `https://pinkgo-loja.onrender.com` (webhook da Dotfy e cron do pós-venda chegam direto aqui) |
-| `CANONICAL_HOST` | vazio até o corte de DNS; depois `www.we-pink-rosa.com.br` (outros hosts recebem 308, exceto webhooks) |
+| `CANONICAL_HOST` | vazio até o corte de DNS; depois `www.we-pink-rosa.com.br` (requisições sem o segredo do Worker e por outro host recebem 308, exceto webhooks) |
+| `PROXY_SECRET` | gerado pelo Render; copie o mesmo valor para o Worker com `npx wrangler secret put PROXY_SECRET` (em `apps/vitrine`). É como a loja sabe que a requisição veio do Cloudflare |
 | `NEXT_PUBLIC_STORE_NAME` | `PinkGo` |
 | `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS` | regras de frete |
 | `ADMIN_TOKEN` | senha do painel `/admin` (o Render gera um valor aleatório; veja em Environment) |
@@ -100,6 +101,7 @@ Entre os dois deploys a vitrine antiga já mostra o preço novo pela consulta de
 |---|---|
 | `LOJA_ORIGIN` | `https://pinkgo-loja.onrender.com` |
 | `PUBLIC_HOST` | `www.we-pink-rosa.com.br` |
+| `PROXY_SECRET` (secret) | mesmo valor do Render; `npx wrangler secret put PROXY_SECRET` |
 
 A vitrine lê `NEXT_PUBLIC_SITE_URL` e `NEXT_PUBLIC_STORE_NAME` de `apps/vitrine/.env` **no build** (local, antes do `wrangler deploy`).
 
@@ -111,7 +113,7 @@ A vitrine lê `NEXT_PUBLIC_SITE_URL` e `NEXT_PUBLIC_STORE_NAME` de `apps/vitrine
 4. Redirect Rule (Rules → Redirect Rules → "Redirect from root to www"): `we-pink-rosa.com.br/*` → `https://www.we-pink-rosa.com.br/$1`, 301.
 5. Conferir: `curl -sI https://we-pink-rosa.com.br/produtos` → `301` com `location: https://www.we-pink-rosa.com.br/produtos`.
 
-Só depois disso defina `CANONICAL_HOST` no Render.
+Só depois disso defina `CANONICAL_HOST` no Render, e confira: `curl -sI https://pinkgo-loja.onrender.com/admin` → `308` para o `www`; pelo `www` o admin continua abrindo (o Worker envia o `PROXY_SECRET`).
 
 ## Logs e banco
 

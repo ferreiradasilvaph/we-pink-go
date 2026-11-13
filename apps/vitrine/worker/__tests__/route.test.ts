@@ -35,6 +35,18 @@ describe("buildUpstreamRequest", () => {
     expect(r.headers.get("x-forwarded-proto")).toBe("https");
   });
 
+  it("marca a requisição com o segredo do proxy quando configurado", () => {
+    const r = buildUpstreamRequest(new Request("https://w/admin"), "https://l", "w", "s3gredo");
+    expect(r.headers.get("x-pinkgo-proxy")).toBe("s3gredo");
+    const semSegredo = buildUpstreamRequest(new Request("https://w/admin"), "https://l", "w");
+    expect(semSegredo.headers.get("x-pinkgo-proxy")).toBeNull();
+  });
+
+  it("descarta um x-pinkgo-proxy vindo do cliente", () => {
+    const r = buildUpstreamRequest(new Request("https://w/admin", { headers: { "x-pinkgo-proxy": "forjado" } }), "https://l", "w");
+    expect(r.headers.get("x-pinkgo-proxy")).toBeNull();
+  });
+
   it("aceita origem com barra final e não duplica barras", () => {
     const r = buildUpstreamRequest(new Request("https://w/admin"), "http://localhost:3002/", "w");
     expect(r.url).toBe("http://localhost:3002/admin");

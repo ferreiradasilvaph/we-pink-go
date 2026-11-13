@@ -6,6 +6,8 @@ export interface Env {
   LOJA_ORIGIN: string;
   /** Host público do site, ex.: www.we-pink-rosa.com.br */
   PUBLIC_HOST: string;
+  /** Segredo compartilhado com a loja (header x-pinkgo-proxy). Definir com `wrangler secret put PROXY_SECRET`. */
+  PROXY_SECRET?: string;
 }
 
 const UNAVAILABLE_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Loja indisponível</title>
@@ -36,7 +38,7 @@ export default {
       return env.ASSETS.fetch(request);
     }
     try {
-      const upstream = buildUpstreamRequest(request, env.LOJA_ORIGIN, env.PUBLIC_HOST || url.host);
+      const upstream = buildUpstreamRequest(request, env.LOJA_ORIGIN, env.PUBLIC_HOST || url.host, env.PROXY_SECRET);
       return await fetch(upstream);
     } catch (err) {
       console.error("[worker] loja indisponível", err instanceof Error ? err.message : err);

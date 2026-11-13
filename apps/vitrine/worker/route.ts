@@ -14,13 +14,16 @@ export function isUpstreamPath(pathname: string): boolean {
  * webhook), query e headers preservados; acrescenta X-Forwarded-Host/Proto com o domínio público
  * para o Next validar server actions e montar URLs absolutas.
  */
-export function buildUpstreamRequest(req: Request, lojaOrigin: string, publicHost: string): Request {
+export function buildUpstreamRequest(req: Request, lojaOrigin: string, publicHost: string, proxySecret?: string): Request {
   const incoming = new URL(req.url);
   const target = new URL(incoming.pathname + incoming.search, lojaOrigin.replace(/\/+$/, "") + "/");
 
   const headers = new Headers(req.headers);
   headers.set("x-forwarded-host", publicHost);
   headers.set("x-forwarded-proto", "https");
+  // Prova de que a requisição veio do Worker (a loja usa para o host canônico). Nunca aceitar do cliente.
+  headers.delete("x-pinkgo-proxy");
+  if (proxySecret) headers.set("x-pinkgo-proxy", proxySecret);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {
