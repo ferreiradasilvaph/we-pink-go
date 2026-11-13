@@ -4,6 +4,7 @@ import { getShippingCents } from "./money";
 import {
   createDotfyCheckout,
   fromDotfyWebhook,
+  getLojaPublicUrl,
   getSiteUrl,
   type NormalizedWebhookEvent,
   type PaymentStatus,
@@ -122,7 +123,7 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
     accessToken: order.accessToken,
     successUrl: `${site}/pedido/${order.id}?t=${order.accessToken}&status=success`,
     cancelUrl: `${site}/pedido/${order.id}?t=${order.accessToken}&status=cancel`,
-    webhookUrl: `${site}/api/webhooks/dotfy`,
+    webhookUrl: `${getLojaPublicUrl()}/api/webhooks/dotfy`,
   });
 
   const updated = await prisma.order.update({
