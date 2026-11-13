@@ -7,3 +7,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Estrutura do repositório (monorepo, desde 2026-11-13)
+
+- `apps/loja`: app Next.js dinâmico (checkout, pedido, admin, APIs, webhooks) com Prisma; roda no Railway. Porta local 3002.
+- `apps/vitrine`: site estático (catálogo) exportado para o Cloudflare (Worker + Static Assets). Porta local 3004.
+- `packages/shared`: catálogo, carrinho, componentes e estilos compartilhados.
+- Comandos na raiz: `npm run typecheck`, `npm run lint`, `npm test` (todos os workspaces). Detalhes em `docs/DEPLOY.md`.

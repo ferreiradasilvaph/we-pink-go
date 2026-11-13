@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,11 +11,11 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
 /build
@@ -49,5 +49,9 @@ prisma/dev.db-journal
 # backup dos originais das fotos (scripts/process-images.js)
 /public/images-originais
 
-# Local Netlify folder
-.netlify
+# Cloudflare / wrangler
+.wrangler
+.dev.vars
+
+# superpowers (ledgers de execução)
+.superpowers/
