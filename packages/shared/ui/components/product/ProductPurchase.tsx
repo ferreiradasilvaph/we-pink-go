@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppNavigate } from "../AppLink";
 import { AddToCartButton } from "../cart/AddToCartButton";
 import { QuantityStepper } from "../cart/QuantityStepper";
 import { useCart, type CartItem } from "../../store/cart";
@@ -16,12 +16,12 @@ export function ProductPurchase({
   const [qty, setQty] = useState(1);
   const addItem = useCart((s) => s.addItem);
   const close = useCart((s) => s.close);
-  const router = useRouter();
+  const navigate = useAppNavigate();
 
   const buyNow = () => {
     addItem(product, qty);
     close();
-    router.push("/checkout");
+    navigate("/checkout");
   };
 
   return (
