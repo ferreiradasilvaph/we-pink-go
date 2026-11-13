@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const ADMIN_COOKIE = "pg_admin";
@@ -21,4 +22,12 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   const value = store.get(ADMIN_COOKIE)?.value;
   if (!value) return false;
   return safeEqual(value, adminCookieValue(expected));
+}
+
+/**
+ * Use no topo de TODA página e rota do painel, além do layout: defesa em profundidade
+ * (o layout não é garantia de autorização em navegações parciais do App Router).
+ */
+export async function requireAdminPage(): Promise<void> {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
 }

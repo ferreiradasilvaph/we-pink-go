@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/admin-auth";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS_LABEL } from "@/lib/orders";
 import { formatBRL } from "@/lib/money";
 import type { PaymentStatus } from "@/lib/dotfy";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { adminLoginAction, adminLogoutAction } from "@/app/actions/admin";
+import {
+  postsaleResendAction,
+  postsaleRetryAction,
+  postsaleTestAction,
+} from "@/app/actions/admin";
+import { getPostsaleConfig, type OutboundStatus } from "@/lib/postsale";
+import { OUTBOUND_STATUS_LABEL } from "@/lib/postsale-dispatch";
 
 export const metadata: Metadata = { title: "Admin · Pedidos e pagamentos" };
 
@@ -18,47 +24,32 @@ const TONE: Record<string, string> = {
   REFUNDED: "bg-blush text-pink-deep",
 };
 
+const OUTBOUND_TONE: Record<string, string> = {
+  SENT: "bg-mint",
+  PENDING: "bg-sand",
+  FAILED: "bg-blush text-pink-deep",
+  DEAD: "bg-blush text-pink-deep",
+};
+
 export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">) {
+  await requireAdminPage();
   const sp = await props.searchParams;
 
-  if (!(await isAdminAuthenticated())) {
-    return (
-      <div className="mx-auto max-w-sm px-4 py-20 space-y-5">
-        <h1 className="font-display font-extrabold text-3xl text-center">Área restrita</h1>
-        <form action={adminLoginAction} className="space-y-3">
-          <label className="block text-sm font-semibold">
-            Token de administração
-            <input
-              type="password"
-              name="token"
-              required
-              autoComplete="current-password"
-              className="mt-1 w-full h-12 rounded-2xl border border-pink-soft bg-white px-4 font-normal"
-            />
-          </label>
-          {sp.erro && <p className="text-sm text-pink-deep font-semibold">Token incorreto.</p>}
-          <button className="w-full h-12 rounded-full bg-pink text-white font-bold hover:bg-pink-deep">Entrar</button>
-        </form>
-        <p className="text-xs text-ink-soft text-center">O token é o valor de ADMIN_TOKEN nas variáveis de ambiente.</p>
-      </div>
-    );
-  }
-
-  const [orders, payments, webhooks, totals] = await Promise.all([
+  const [orders, payments, webhooks, outbound, totals] = await Promise.all([
     prisma.order.findMany({ orderBy: { createdAt: "desc" }, include: { items: true, payments: true }, take: 100 }),
     prisma.payment.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { order: true } }),
     prisma.webhookEvent.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+    prisma.outboundWebhook.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { order: true } }),
     prisma.order.aggregate({ where: { status: "PAID" }, _sum: { totalCents: true }, _count: true }),
   ]);
+  const postsale = getPostsaleConfig();
+  const postsaleMessage = typeof sp.postsale === "string" ? sp.postsale : null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-10">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display font-extrabold text-4xl">Pedidos e pagamentos</h1>
+        <h1 className="font-display font-extrabold text-3xl sm:text-4xl">Pedidos e pagamentos</h1>
         <div className="flex gap-3 items-center">
-          <form action={adminLogoutAction}>
-            <button className="h-10 px-4 rounded-full border-2 border-ink text-sm font-bold hover:bg-blush">Sair</button>
-          </form>
           <Stat label="Pedidos pagos" value={String(totals._count)} />
           <Stat label="Receita confirmada" value={formatBRL(totals._sum.totalCents ?? 0)} />
         </div>
@@ -145,6 +136,69 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
               ))}
               {webhooks.length === 0 && (
                 <tr><td colSpan={6} className="px-4 py-8 text-center text-ink-soft">Nenhum webhook ainda.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pos-venda" className="space-y-3 scroll-mt-24">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-2xl">Pós-venda (webhooks enviados)</h2>
+            <p className="text-sm text-ink-soft">
+              {postsale ? (
+                <>Enviando <code className="font-mono text-xs">order.paid</code> para <span className="font-mono text-xs break-all">{postsale.url}</span>{postsale.secret ? " (assinado)" : " (sem assinatura)"}.</>
+              ) : (
+                <>Desativado: defina <code className="font-mono text-xs">POSTSALE_WEBHOOK_URL</code> nas variáveis de ambiente.</>
+              )}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <form action={postsaleTestAction}>
+              <button disabled={!postsale} className="h-10 px-4 rounded-full border-2 border-ink text-sm font-bold hover:bg-blush disabled:opacity-40">Enviar teste</button>
+            </form>
+            <form action={postsaleRetryAction}>
+              <button disabled={!postsale} className="h-10 px-4 rounded-full bg-pink text-white text-sm font-bold hover:bg-pink-deep disabled:opacity-40">Reenviar pendentes</button>
+            </form>
+          </div>
+        </div>
+        {postsaleMessage && (
+          <p className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold">{postsaleMessage}</p>
+        )}
+        <div className="overflow-x-auto rounded-3xl bg-white">
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-soft">
+              <tr className="[&>th]:px-4 [&>th]:py-3 border-b border-pink-soft">
+                <th>Pedido</th><th>Status</th><th>Tentativas</th><th>Resposta</th><th>Erro</th><th>Enviado em</th><th>Criado</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {outbound.map((w) => (
+                <tr key={w.id} className="[&>td]:px-4 [&>td]:py-3 border-b border-pink-soft/60">
+                  <td>
+                    {w.order ? (
+                      <Link href={`/pedido/${w.order.id}?t=${w.order.accessToken}`} className="font-bold hover:text-pink-deep">{w.order.number}</Link>
+                    ) : (
+                      <span className="text-ink-soft">teste</span>
+                    )}
+                  </td>
+                  <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${OUTBOUND_TONE[w.status]}`}>{OUTBOUND_STATUS_LABEL[w.status as OutboundStatus] ?? w.status}</span></td>
+                  <td>{w.attempts}</td>
+                  <td className="font-mono text-xs">{w.responseStatus ?? "—"}</td>
+                  <td className="text-xs text-pink-deep max-w-64 truncate" title={w.lastError ?? ""}>{w.lastError ?? ""}</td>
+                  <td className="text-xs text-ink-soft">{w.sentAt ? w.sentAt.toLocaleString("pt-BR") : "—"}</td>
+                  <td className="text-xs text-ink-soft">{w.createdAt.toLocaleString("pt-BR")}</td>
+                  <td>
+                    <form action={postsaleResendAction}>
+                      <input type="hidden" name="id" value={w.id} />
+                      <button disabled={!postsale} className="h-8 px-3 rounded-full border border-ink text-xs font-bold hover:bg-blush disabled:opacity-40">Reenviar</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+              {outbound.length === 0 && (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-ink-soft">Nenhum disparo ainda.</td></tr>
               )}
             </tbody>
           </table>

@@ -51,6 +51,7 @@ Nunca edite uma migration já aplicada: crie uma nova. O SQL gerado é idempoten
 | `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS` | regras de frete |
 | `ADMIN_TOKEN` | senha do painel `/admin/pedidos` (gerada aleatoriamente; veja com `netlify env:get ADMIN_TOKEN`) |
 | `DOTFY_MODE` | `sandbox` até a conta Dotfy existir, depois `live` |
+| `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | pós-venda: URL (n8n/Make/Zapier...) que recebe o evento `order.paid` e segredo da assinatura. Vazio = desligado. Ver `docs/POS-VENDA.md` |
 | `DOTFY_WEBHOOK_SECRET`, `DOTFY_SIGNATURE_HEADER` | assinatura dos webhooks |
 | `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | só em modo live (ver `docs/DOTFY.md`) |
 

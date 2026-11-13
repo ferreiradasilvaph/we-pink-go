@@ -47,3 +47,10 @@ export const checkoutSchema = z.object({
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type CheckoutFieldErrors = Partial<Record<keyof CheckoutInput | "form", string>>;
+
+/** Campo "Receba cupons por e-mail" do rodapé. `website` é um honeypot: humanos não preenchem. */
+export const newsletterSchema = z.object({
+  email: z.string().trim().toLowerCase().email("E-mail inválido"),
+  website: z.string().max(0).optional().default(""),
+});
+export type NewsletterInput = z.infer<typeof newsletterSchema>;

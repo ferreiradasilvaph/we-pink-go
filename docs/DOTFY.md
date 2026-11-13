@@ -8,7 +8,7 @@ O fluxo de pagamento já está completo e funcionando em **modo sandbox**. Quand
 2. A server action `startCheckoutAction` valida tudo com Zod, recalcula os preços pelo banco e cria `Order` + `OrderItem` com status `AWAITING_PAYMENT`.
 3. `createDotfyCheckout()` (em `src/lib/dotfy.ts`) devolve a URL do checkout. Em sandbox, a URL é `/checkout/sandbox/[orderId]`, uma tela que imita a Dotfy.
 4. Os botões da tela sandbox enviam um webhook assinado (HMAC-SHA256 com `DOTFY_WEBHOOK_SECRET`) para `POST /api/webhooks/dotfy`.
-5. O webhook grava `WebhookEvent`, faz upsert em `Payment` (por `externalId`) e atualiza o status do `Order`. Pedidos pagos baixam estoque.
+5. O webhook grava `WebhookEvent`, faz upsert em `Payment` (por `externalId`) e atualiza o status do `Order`. Pedidos pagos baixam estoque. Na primeira confirmação de pagamento, a loja também dispara o webhook de pós-venda (`order.paid`) para a ferramenta configurada em `POSTSALE_WEBHOOK_URL` (ver `docs/POS-VENDA.md`).
 6. O cliente é levado para `/pedido/[id]`, que recarrega a cada 5s enquanto o pagamento não confirma.
 
 Tudo o que a Dotfy enviar fica guardado: `Payment.rawPayload` e `WebhookEvent.payload`. Veja em `/admin/pedidos?token=ADMIN_TOKEN`.

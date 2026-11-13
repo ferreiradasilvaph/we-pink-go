@@ -3,6 +3,7 @@ import type { Category } from "@prisma/client";
 import { Logo } from "./Logo";
 import { BrandLink } from "./BrandLink";
 import { TestimonialCarousel } from "./TestimonialCarousel";
+import { NewsletterForm } from "./NewsletterForm";
 
 export function Footer({ categories, storeName }: { categories: Category[]; storeName: string }) {
   return (
@@ -17,20 +18,7 @@ export function Footer({ categories, storeName }: { categories: Category[]; stor
             Seu único e essencial mundo rosa. Fragrâncias, hidratação e cuidados para o corpo
             com preço que cabe no bolso e cheiro que ninguém esquece.
           </p>
-          <form className="flex gap-2 max-w-sm" action="/">
-            <label htmlFor="newsletter" className="sr-only">
-              Seu e-mail
-            </label>
-            <input
-              id="newsletter"
-              type="email"
-              placeholder="Receba cupons por e-mail"
-              className="flex-1 h-11 rounded-full px-4 text-sm text-ink bg-white"
-            />
-            <button className="h-11 px-5 rounded-full bg-pink font-bold text-sm hover:bg-pink-deep">
-              Quero
-            </button>
-          </form>
+          <NewsletterForm />
         </div>
 
         <div>

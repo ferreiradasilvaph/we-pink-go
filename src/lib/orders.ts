@@ -9,6 +9,8 @@ import {
   type PaymentStatus,
 } from "./dotfy";
 import type { CheckoutInput } from "./validation";
+import { dispatchOrderPaid } from "./postsale-dispatch";
+import { upsertCustomerFromCheckout } from "./customers-db";
 
 export const ORDER_STATUS_LABEL: Record<PaymentStatus, string> = {
   PENDING: "Pedido criado",
@@ -50,10 +52,19 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
   const shippingCents = getShippingCents(subtotalCents);
   const totalCents = subtotalCents + shippingCents;
 
+  // Cliente (um por e-mail) para o painel /admin/clientes.
+  const customer = await upsertCustomerFromCheckout({
+    name: input.name,
+    email: input.email,
+    cpf: input.cpf,
+    phone: input.phone,
+  });
+
   const order = await prisma.order.create({
     data: {
       number: generateOrderNumber(),
       status: "PENDING",
+      customerId: customer.id,
       customerName: input.name,
       customerEmail: input.email,
       customerCpf: input.cpf.replace(/\D/g, ""),
@@ -234,6 +245,10 @@ export async function processWebhookEvent(
           }),
         ),
       );
+
+      // Pós-venda: avisa a ferramenta externa (n8n, Make...) que o pedido foi pago.
+      // Não lança; o resultado fica em OutboundWebhook (ver /admin/pedidos).
+      await dispatchOrderPaid(order.id);
     }
 
     await prisma.webhookEvent.update({
