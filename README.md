@@ -2,7 +2,7 @@
 
 Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream e hair.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres) · Zustand · Zod · checkout Dotfy · Cloudflare Workers + Railway**.
+Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres) · Zustand · Zod · checkout Dotfy · Cloudflare Workers + Render + Neon**.
 
 ## Estrutura (monorepo, npm workspaces)
 
@@ -44,4 +44,4 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`.
 
 ## Produção
 
-Vitrine no Cloudflare, loja e Postgres no Railway, um único domínio `www.we-pink-rosa.com.br`. Passo a passo em `docs/DEPLOY.md`.
+Vitrine no Cloudflare, loja no Render (free) e Postgres no Neon (free), um único domínio `www.we-pink-rosa.com.br`. Passo a passo em `docs/DEPLOY.md`.

@@ -102,11 +102,11 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 - Reenvio automático: agende um cron (na hospedagem, no n8n, ou em um serviço como cron-job.org) chamando
 
   ```bash
-  curl -X POST https://<serviço>.up.railway.app/api/postsale/retry \
+  curl -X POST https://pinkgo-loja.onrender.com/api/postsale/retry \
        -H "Authorization: Bearer $ADMIN_TOKEN"
   ```
 
-  Use o domínio do Railway (`LOJA_PUBLIC_URL`): essa rota responde direto lá, sem passar pelo Worker do Cloudflare.
+  Use o domínio do Render (`LOJA_PUBLIC_URL`): essa rota responde direto lá, sem passar pelo Worker do Cloudflare.
 
   A resposta é `{"retried": N, "sent": M}`. A cada 10 ou 15 minutos é suficiente.
 
