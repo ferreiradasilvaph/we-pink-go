@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildUpstreamRequest, isUpstreamPath, UPSTREAM_PREFIXES } from "../route";
+import { keepAliveUrl } from "../index";
 
 describe("isUpstreamPath", () => {
   it.each(["/checkout", "/checkout/sandbox/1", "/pedido/x", "/admin", "/admin/clientes/1", "/api/webhooks/dotfy", "/loja-assets/_next/static/a.js"])(
@@ -42,5 +43,11 @@ describe("buildUpstreamRequest", () => {
   it("GET não carrega corpo", () => {
     const r = buildUpstreamRequest(new Request("https://w/checkout"), "https://l", "w");
     expect(r.body).toBeNull();
+  });
+});
+
+describe("keepAliveUrl", () => {
+  it("aponta para uma rota leve da loja, sem barras duplicadas", () => {
+    expect(keepAliveUrl("https://pinkgo-loja.onrender.com/")).toBe("https://pinkgo-loja.onrender.com/api/webhooks/dotfy");
   });
 });

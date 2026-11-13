@@ -17,6 +17,8 @@
     "LOJA_ORIGIN": "https://SUBSTITUIR.up.railway.app",
     "PUBLIC_HOST": "www.we-pink-rosa.com.br"
   },
+  // Mantém a loja (Render Free) acordada: GET leve a cada 10 minutos.
+  "triggers": { "crons": ["*/10 * * * *"] },
   "routes": [{ "pattern": "www.we-pink-rosa.com.br", "custom_domain": true }],
   "observability": { "enabled": true }
 }
