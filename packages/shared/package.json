@@ -1,0 +1,21 @@
+{
+  "name": "@pinkgo/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./catalog": "./catalog/index.ts",
+    "./catalog/data": "./catalog/data.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "images:manifest": "tsx scripts/build-images-manifest.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

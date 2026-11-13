@@ -1,30 +1,23 @@
 /**
- * Gera uma migration SQL da Netlify DB com o catálogo (categorias, produtos e fotos),
- * a partir de prisma/data/catalog.ts e das pastas em public/images.
+ * Gera uma migration SQL com o catálogo (categorias, produtos e fotos) a partir de
+ * @pinkgo/shared/catalog (dados + images.json). Rode antes `npm run images:manifest -w packages/shared`
+ * se as fotos mudaram.
  *
- * Uso: npx tsx scripts/generate-seed-sql.ts [descricao]
+ * Uso (dentro de apps/loja): npx tsx scripts/generate-seed-sql.ts [descricao]
+ *      npx tsx scripts/generate-seed-sql.ts __dry   -> imprime o SQL no stdout, sem gravar
  * Saída: prisma/migrations/<timestamp>_<descricao>/migration.sql (aplicada pelo `prisma migrate deploy`)
  *
- * A Netlify aplica a migration no deploy. O SQL é idempotente (upsert por slug),
- * então rode de novo sempre que mudar o catálogo ou as fotos: um novo arquivo é criado.
+ * O SQL é idempotente (upsert por slug): rode de novo sempre que mudar o catálogo. Os ids são
+ * determinísticos (prod_<slug>, cat_<slug>) e iguais aos usados pela vitrine estática.
  */
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { categories, products } from "../prisma/data/catalog";
+import { IMAGES, categories, products } from "@pinkgo/shared/catalog";
 
-const ROOT = process.cwd(); // rode a partir da raiz do projeto
-const IMAGES_DIR = path.join(ROOT, "public", "images");
-const IMAGE_RE = /\.(webp|png|jpe?g|avif)$/i;
+const ROOT = process.cwd(); // rode a partir de apps/loja
 
 function galleryFor(folder: string): string[] {
-  let files: string[] = [];
-  try {
-    files = readdirSync(path.join(IMAGES_DIR, folder)).filter((f) => IMAGE_RE.test(f));
-  } catch {
-    return [];
-  }
-  const collator = new Intl.Collator(undefined, { numeric: true });
-  return files.sort(collator.compare).map((f) => `/images/${folder}/${f}`);
+  return IMAGES[folder] ?? [];
 }
 
 const q = (v: string | null | undefined) => (v == null ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
@@ -57,6 +50,11 @@ for (const p of products) {
 // Produtos que saíram do catálogo ficam inativos (não apagamos: pedidos podem referenciá-los).
 const slugs = products.map((p) => q(p.slug)).join(", ");
 lines.push("", `UPDATE "Product" SET "active"=FALSE, "updatedAt"=NOW() WHERE "slug" NOT IN (${slugs});`, "");
+
+if (process.argv[2] === "__dry") {
+  process.stdout.write(lines.join("\n"));
+  process.exit(0);
+}
 
 const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const desc = (process.argv[2] ?? "seed_catalog").replace(/[^a-z0-9_]/gi, "_");

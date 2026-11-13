@@ -1,22 +1,11 @@
 import { PrismaClient } from "@prisma/client";
-import { readdirSync } from "node:fs";
-import path from "node:path";
-import { categories, products } from "./data/catalog";
+import { IMAGES, categories, products } from "@pinkgo/shared/catalog";
 
 const prisma = new PrismaClient();
-const IMAGES_DIR = path.join(process.cwd(), "public", "images");
-const IMAGE_RE = /\.(webp|png|jpe?g|avif)$/i;
 
-/** Lista as fotos de /public/images/<folder>, em ordem natural (foto1, foto2, ... foto10). */
+/** Fotos de /public/images/<folder>, do manifesto gerado em packages/shared (images.json). */
 function galleryFor(folder: string): string[] {
-  let files: string[] = [];
-  try {
-    files = readdirSync(path.join(IMAGES_DIR, folder)).filter((f) => IMAGE_RE.test(f));
-  } catch {
-    return [];
-  }
-  const collator = new Intl.Collator(undefined, { numeric: true });
-  return files.sort(collator.compare).map((f) => `/images/${folder}/${f}`);
+  return IMAGES[folder] ?? [];
 }
 
 async function main() {
