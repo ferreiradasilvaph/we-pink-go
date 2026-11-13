@@ -7,7 +7,7 @@
     "build": "cross-env STATIC_EXPORT=1 next build",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "cf:dev": "wrangler dev --port 8787",
     "cf:deploy": "npm run build && wrangler deploy"
   },
