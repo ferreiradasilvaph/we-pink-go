@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pinkgo-vitrine",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Estes caminhos passam pelo Worker (proxy para a loja); todo o resto é asset estático.
+    "run_worker_first": ["/checkout*", "/pedido*", "/admin*", "/api*", "/loja-assets*"]
+  },
+  "vars": {
+    // Preencher com o domínio do serviço `loja` no Railway (Task 7). Em dev, .dev.vars sobrescreve.
+    "LOJA_ORIGIN": "https://SUBSTITUIR.up.railway.app",
+    "PUBLIC_HOST": "www.we-pink-rosa.com.br"
+  },
+  "routes": [{ "pattern": "www.we-pink-rosa.com.br", "custom_domain": true }],
+  "observability": { "enabled": true }
+}
