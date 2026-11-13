@@ -9,7 +9,7 @@ Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Po
 ```
 apps/vitrine/      site estático (catálogo): home, categorias, produto, busca, ajuda, carrinho → Cloudflare Worker + Static Assets
   worker/          proxy: /checkout, /pedido, /admin, /api e /loja-assets vão para a loja
-apps/loja/         app dinâmico: checkout, pedido, admin, APIs, webhooks, pós-venda, Prisma → Railway
+apps/loja/         app dinâmico: checkout, pedido, admin, APIs, webhooks, pós-venda, Prisma → Render (free) + Neon
 packages/shared/   catálogo (dados + fotos), carrinho, componentes e tema compartilhados
 docs/DEPLOY.md     dev local, publicação, variáveis, DNS
 docs/DOTFY.md      integração com o checkout Dotfy (sandbox hoje; como ligar a conta real)
