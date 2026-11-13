@@ -1,5 +1,7 @@
 # Migração Netlify → Railway — Plano de Implementação
 
+> **Substituído em 2026-11-13** por `2026-11-13-cloudflare-railway-split.md` (vitrine no Cloudflare + loja no Railway). Mantido só como histórico; não executar.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Colocar site Next.js e Postgres da PinkGo no Railway, servindo `https://www.we-pink-rosa.com.br`, e remover toda dependência da Netlify do repositório.

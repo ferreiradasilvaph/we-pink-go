@@ -1,52 +1,47 @@
 # PinkGo — loja de cosméticos
 
-Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream, skincare, hair, roll-on, wehot e kits.
+Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream e hair.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres/Neon) · Zustand · Zod · checkout Dotfy**.
+Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres) · Zustand · Zod · checkout Dotfy · Cloudflare Workers + Railway**.
+
+## Estrutura (monorepo, npm workspaces)
+
+```
+apps/vitrine/      site estático (catálogo): home, categorias, produto, busca, ajuda, carrinho → Cloudflare Worker + Static Assets
+  worker/          proxy: /checkout, /pedido, /admin, /api e /loja-assets vão para a loja
+apps/loja/         app dinâmico: checkout, pedido, admin, APIs, webhooks, pós-venda, Prisma → Railway
+packages/shared/   catálogo (dados + fotos), carrinho, componentes e tema compartilhados
+docs/DEPLOY.md     dev local, publicação, variáveis, DNS
+docs/DOTFY.md      integração com o checkout Dotfy (sandbox hoje; como ligar a conta real)
+docs/POS-VENDA.md  webhook order.paid para n8n/Make/Zapier
+```
 
 ## Rodando
 
 ```bash
+docker run -d --name pinkgo-pg -e POSTGRES_USER=pinkgo -e POSTGRES_PASSWORD=pinkgo -e POSTGRES_DB=pinkgo_dev -p 5433:5432 postgres:17-alpine
+cp apps/loja/.env.example apps/loja/.env && cp apps/vitrine/.env.example apps/vitrine/.env
 npm install
-npm run db:migrate:deploy   # aplica as migrations no Postgres (DATABASE_URL no .env)
-npm run db:seed     # popula categorias e ~50 produtos
-npm run dev         # http://localhost:3000
+npm run db:migrate:deploy -w apps/loja     # tabelas + catálogo
+npm run dev                                # loja :3002 + vitrine :3004
 ```
 
-Variáveis em `.env` (copie de `.env.example`). Tudo já funciona sem conta Dotfy: o checkout roda em **modo sandbox**.
+Abra **http://localhost:3004** (a vitrine encaminha checkout/pedido/admin/API para a loja). Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem conta Dotfy o checkout roda em **modo sandbox**.
 
-## Mapa do projeto
-
-```
-prisma/schema.prisma        modelos: Category, Product, Order, OrderItem, Payment, WebhookEvent
-prisma/data/catalog.ts      catálogo (descrições, preços, notas olfativas)
-prisma/seed.ts              seed idempotente (upsert por slug)
-public/images/              fotos dos produtos: /images/<slug>.jpg  (veja o README lá dentro)
-src/lib/dotfy.ts            adaptador do checkout Dotfy (sandbox | link | API) + assinatura de webhook
-src/lib/orders.ts           criação de pedido, processamento de webhook, baixa de estoque
-src/lib/catalog.ts          consultas de catálogo (busca, filtros, ordenação)
-src/store/cart.ts           carrinho (Zustand + localStorage)
-src/app/                    páginas: home, /produtos, /categoria/[slug], /produto/[slug], /busca,
-                            /carrinho, /checkout, /checkout/sandbox/[orderId], /pedido/[id],
-                            /pedido/consultar, /admin/pedidos, /ajuda
-src/app/api/webhooks/dotfy  endpoint que recebe os eventos de pagamento
-docs/DOTFY.md               como ligar a conta Dotfy real
-prompts/                    próximos prompts em .md
-```
+Checagens: `npm run typecheck`, `npm run lint`, `npm test`.
 
 ## Fluxo de compra
 
-1. Adicionar ao carrinho abre o drawer com **Continuar comprando** e **Finalizar compra**.
-2. `/checkout` valida dados (CPF, CEP com autopreenchimento via ViaCEP) e cria o pedido no banco.
+1. Adicionar ao carrinho abre o drawer com **Continuar comprando** e **Finalizar compra** (o carrinho é localStorage e atravessa da vitrine para a loja porque é o mesmo domínio).
+2. `/checkout` valida dados (CPF, CEP com ViaCEP), cria o cliente e o pedido no banco.
 3. Redireciona para o checkout Dotfy (sandbox enquanto não houver conta).
-4. Webhook confirma o pagamento → `Payment` gravado → pedido `PAID` → estoque baixado.
-5. `/pedido/[id]` mostra status em tempo real; `/pedido/consultar` lista pedidos por e-mail.
+4. Webhook confirma o pagamento → `Payment` gravado → pedido `PAID` → estoque baixado → pós-venda disparado.
+5. `/pedido/[id]` mostra o status; `/pedido/consultar` lista pedidos por e-mail.
 
 ## Admin
 
-`/admin/pedidos?token=ADMIN_TOKEN` mostra pedidos, pagamentos (método, parcelas, taxa, líquido) e o log de webhooks.
-`npm run db:studio` abre o Prisma Studio.
+`/admin`: visão geral, pedidos e pagamentos, clientes e leads (busca, filtros, CSV, status e observações), pós-venda (reenvio e teste).
 
-## Produção (Netlify)
+## Produção
 
-Hospedagem na Netlify com banco Netlify DB (Neon Postgres). Veja `docs/DEPLOY.md`.
+Vitrine no Cloudflare, loja e Postgres no Railway, um único domínio `www.we-pink-rosa.com.br`. Passo a passo em `docs/DEPLOY.md`.

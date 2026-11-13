@@ -1,6 +1,6 @@
 # Migração da PinkGo: Netlify → Railway (site + banco)
 
-Data: 2026-10-30 · Status: aprovado pelo usuário em chat (2026-10-30)
+Data: 2026-10-30 · Status: **substituído em 2026-11-13** por `2026-11-13-cloudflare-railway-split-design.md` (decisões sobre banco/migrations/cópia de dados continuam referenciadas lá)
 
 > Decisão do usuário: o redirecionamento da raiz `we-pink-rosa.com.br` via Netlify é aceito como quebra-galho temporário, ciente de que pode parar de funcionar (suspensão do time ou falha na renovação do certificado em ~90 dias). A solução durável (DNS na Cloudflare) foi recusada por ora.
 

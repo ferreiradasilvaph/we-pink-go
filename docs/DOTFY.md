@@ -31,7 +31,7 @@ Se a Dotfy fornecer apenas um **link de checkout** (sem API), preencha `DOTFY_CH
 
 ### 2. Cadastrar o webhook no painel da Dotfy
 
-URL: `https://sualoja.com.br/api/webhooks/dotfy`
+URL: `https://<serviço>.up.railway.app/api/webhooks/dotfy` (domínio do Railway = `LOJA_PUBLIC_URL`; o webhook não passa pelo Worker do Cloudflare)
 Eventos: criação, aprovação, recusa, cancelamento, estorno e chargeback.
 
 ### 3. Ajustar os mapeadores (se o formato for diferente)
@@ -50,7 +50,7 @@ O `metadata.orderId` enviado na criação do checkout é a forma preferida de li
 ```bash
 BODY='{"event":"transaction.paid","data":{"id":"tx_123","status":"paid","amount":7990,"payment_method":"pix","metadata":{"orderId":"ID_DO_PEDIDO"}}}'
 SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$DOTFY_WEBHOOK_SECRET" | sed 's/^.* //')
-curl -X POST http://localhost:3000/api/webhooks/dotfy -H "Content-Type: application/json" -H "x-dotfy-signature: $SIG" -d "$BODY"
+curl -X POST http://localhost:3002/api/webhooks/dotfy -H "Content-Type: application/json" -H "x-dotfy-signature: $SIG" -d "$BODY"
 ```
 
 ## Modelos no banco

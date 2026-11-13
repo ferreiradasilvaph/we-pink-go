@@ -1,6 +1,6 @@
 # Pós-venda: webhook de pedido pago
 
-Quando um pedido é confirmado como **pago** (webhook da Dotfy processado em `src/lib/orders.ts`), a loja envia um `POST` JSON para a URL configurada em `POSTSALE_WEBHOOK_URL`. Uma ferramenta de automação (n8n, Make, Zapier, Z-API, Evolution API...) recebe esse POST e manda a mensagem de pós-venda ao cliente por WhatsApp, e-mail ou SMS.
+Quando um pedido é confirmado como **pago** (webhook da Dotfy processado em `apps/loja/src/lib/orders.ts`), a loja envia um `POST` JSON para a URL configurada em `POSTSALE_WEBHOOK_URL`. Uma ferramenta de automação (n8n, Make, Zapier, Z-API, Evolution API...) recebe esse POST e manda a mensagem de pós-venda ao cliente por WhatsApp, e-mail ou SMS.
 
 A loja **não** envia a mensagem em si: ela só avisa que a venda aconteceu e entrega todos os dados necessários. O texto, o canal e o momento do envio ficam na ferramenta, e você muda isso sem mexer no código.
 
@@ -102,9 +102,11 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 - Reenvio automático: agende um cron (na hospedagem, no n8n, ou em um serviço como cron-job.org) chamando
 
   ```bash
-  curl -X POST https://www.we-pink-rosa.com.br/api/postsale/retry \
+  curl -X POST https://<serviço>.up.railway.app/api/postsale/retry \
        -H "Authorization: Bearer $ADMIN_TOKEN"
   ```
+
+  Use o domínio do Railway (`LOJA_PUBLIC_URL`): essa rota responde direto lá, sem passar pelo Worker do Cloudflare.
 
   A resposta é `{"retried": N, "sent": M}`. A cada 10 ou 15 minutos é suficiente.
 
@@ -123,11 +125,11 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 
 | Arquivo | Papel |
 |---|---|
-| `src/lib/postsale.ts` | payload, assinatura, entrega HTTP e política de reenvio (sem banco; coberto por testes em `src/lib/__tests__/`) |
-| `src/lib/postsale-dispatch.ts` | grava/atualiza `OutboundWebhook`, disparo por pedido, reenvio, envio de teste |
-| `src/lib/orders.ts` | chama `dispatchOrderPaid()` na primeira confirmação de pagamento |
-| `src/app/api/postsale/retry/route.ts` | endpoint de reenvio para cron (Bearer `ADMIN_TOKEN`) |
-| `src/app/actions/admin.ts` e `src/app/admin/pedidos/page.tsx` | botões e tabela no painel |
-| `netlify/database/migrations/20261113170000_outbound_webhooks/` | tabela `OutboundWebhook` |
+| `apps/loja/src/lib/postsale.ts` | payload, assinatura, entrega HTTP e política de reenvio (sem banco; coberto por testes em `src/lib/__tests__/`) |
+| `apps/loja/src/lib/postsale-dispatch.ts` | grava/atualiza `OutboundWebhook`, disparo por pedido, reenvio, envio de teste |
+| `apps/loja/src/lib/orders.ts` | chama `dispatchOrderPaid()` na primeira confirmação de pagamento |
+| `apps/loja/src/app/api/postsale/retry/route.ts` | endpoint de reenvio para cron (Bearer `ADMIN_TOKEN`) |
+| `apps/loja/src/app/actions/admin.ts` e `apps/loja/src/app/admin/(painel)/pedidos/page.tsx` | botões e tabela no painel |
+| `apps/loja/prisma/migrations/20261113170000_outbound_webhooks/` | tabela `OutboundWebhook` |
 
 Rodar os testes: `npm test`.

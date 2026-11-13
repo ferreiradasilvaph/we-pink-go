@@ -1,86 +1,131 @@
-# Deploy na Netlify (we-pink-rosa.com.br)
+# Publicação: vitrine no Cloudflare + loja no Railway
 
-Site: https://we-pink-rosa.netlify.app · Painel: https://app.netlify.com/projects/we-pink-rosa
+Domínio: `https://www.we-pink-rosa.com.br` (um só domínio para tudo; a raiz redireciona para `www`).
+Desenho e decisões: `docs/superpowers/specs/2026-11-13-cloudflare-railway-split-design.md`.
 
 ## Arquitetura em produção
 
-| Peça | Onde |
-|---|---|
-| Site Next.js | Netlify (runtime oficial do Next.js, detectado pelo `netlify.toml`) |
-| Banco Postgres | Netlify DB (Neon por baixo). A Netlify injeta `NETLIFY_DATABASE_URL` nas funções; `src/lib/prisma.ts` usa essa variável em produção e `DATABASE_URL` localmente |
-| Migrations | Arquivos SQL em `netlify/database/migrations/`, aplicados pela Netlify a cada deploy (antes de publicar) |
-| Catálogo | Gerado como migration SQL por `scripts/generate-seed-sql.ts` a partir de `prisma/data/catalog.ts` + `public/images/` |
-| Domínio | we-pink-rosa.com.br (DNS no registro.br) |
+| Peça | Onde | O quê |
+|---|---|---|
+| **Vitrine** (`apps/vitrine`) | Cloudflare Worker + Static Assets | home, categorias, produto, listagem, busca, ajuda, carrinho, 404 e as fotos (`/images`). Export estático do Next (`out/`). |
+| **Loja** (`apps/loja`) | Railway (Node) | `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda. Assets em `/loja-assets/_next/*`. |
+| **Banco** | Postgres do Railway | migrations Prisma em `apps/loja/prisma/migrations/` aplicadas no pre-deploy |
+| **Roteamento** | Worker (`apps/vitrine/worker/`) | encaminha `/checkout`, `/pedido`, `/admin`, `/api`, `/loja-assets` para `LOJA_ORIGIN`; o resto é asset estático |
+| **DNS** | Cloudflare (nameservers trocados no registro.br) | Worker Custom Domain em `www`; Redirect Rule da raiz para `www` |
+
+O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog` e alimenta os dois lados: a vitrine no build e o banco via migration SQL gerada. Estoque e preço **reais** são conferidos pela vitrine no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
+
+## Desenvolvimento local
+
+```bash
+# Postgres local (uma vez)
+docker run -d --name pinkgo-pg -e POSTGRES_USER=pinkgo -e POSTGRES_PASSWORD=pinkgo -e POSTGRES_DB=pinkgo_dev -p 5433:5432 postgres:17-alpine
+cp apps/loja/.env.example apps/loja/.env          # DATABASE_URL já aponta para o container
+cp apps/vitrine/.env.example apps/vitrine/.env
+npm install
+npm run db:migrate:deploy -w apps/loja           # cria tabelas e carrega o catálogo
+
+npm run dev        # loja em 3002 + vitrine em 3004 (concurrently)
+```
+
+Navegue em **http://localhost:3004**: a vitrine em dev reescreve `/checkout`, `/pedido`, `/admin`, `/api` e `/loja-assets` para a loja em 3002, imitando o Worker. Admin: `http://localhost:3004/admin` (token = `ADMIN_TOKEN` do `.env`).
+
+Para testar o Worker de verdade (`wrangler dev`, porta 8787), a loja precisa estar em modo produção, porque o cliente de HMR do `next dev` não atravessa o proxy:
+
+```bash
+npm run build:loja && (cd apps/loja && npx next start -p 3002)
+npm run build:vitrine && npm run cf:dev -w apps/vitrine      # http://localhost:8787
+```
+
+`apps/vitrine/.dev.vars` (copie de `.dev.vars.example`) define `LOJA_ORIGIN=http://localhost:3002`.
+
+Checagens: `npm run typecheck`, `npm run lint`, `npm test` (raiz; roda em todos os workspaces).
 
 ## Publicar uma nova versão
 
+Ordem: **banco/loja primeiro, vitrine depois** (a vitrine só mostra o que a loja já sabe servir).
+
 ```bash
 git add -A && git commit -m "..."
-netlify deploy --build --prod
+railway up --service loja --detach         # build no Railway; pre-deploy aplica as migrations
+npm run cf:deploy -w apps/vitrine          # next build (export) + wrangler deploy
 ```
 
-O build roda na sua máquina (`prisma generate && next build`) e sobe o resultado. O Prisma gera o engine Linux (`binaryTargets` no schema) para as funções da Netlify.
+Acompanhe o Railway com `railway logs --service loja --build` / `--deployment`. O Worker aparece em `npx wrangler deployments list` (dentro de `apps/vitrine`).
 
 ## Alterar o catálogo (produtos, preços, fotos)
 
-1. Edite `prisma/data/catalog.ts` e/ou as pastas `public/images/id-N/`.
-2. Gere uma nova migration: `npx tsx scripts/generate-seed-sql.ts atualiza_catalogo`
-3. Teste localmente: `netlify database migrations apply` (usa o banco local de desenvolvimento) e `npm run dev`.
-4. `netlify deploy --build --prod`
+1. Edite `packages/shared/catalog/data.ts` e/ou as pastas `apps/vitrine/public/images/id-N/`.
+2. Se mexeu em fotos: `npm run images:manifest` (regenera `packages/shared/catalog/images.json`).
+3. Gere a migration do catálogo: `cd apps/loja && npx tsx scripts/generate-seed-sql.ts atualiza_catalogo`.
+4. Teste local: `npm run db:migrate:deploy -w apps/loja` e `npm run dev`.
+5. Publique na ordem acima: Railway (banco recebe preços/produtos novos) e depois Cloudflare (vitrine nova).
 
-Nunca edite uma migration já aplicada: crie uma nova. O SQL gerado é idempotente (upsert por slug) e desativa produtos removidos do catálogo.
+Entre os dois deploys a vitrine antiga já mostra o preço novo pela consulta de disponibilidade. Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert por slug, ids `prod_<slug>`/`cat_<slug>`) e desativa produtos removidos.
 
 ## Alterar o schema (tabelas)
 
-1. Edite `prisma/schema.prisma` e rode `npx prisma generate`.
-2. Gere o SQL da diferença a partir do schema anterior (git):
+1. Edite `apps/loja/prisma/schema.prisma` e rode `npx prisma generate` (dentro de `apps/loja`).
+2. Gere o SQL da diferença:
    ```bash
-   git show HEAD:prisma/schema.prisma > /tmp/old.prisma
+   git show HEAD:apps/loja/prisma/schema.prisma > /tmp/old.prisma
    npx prisma migrate diff --from-schema-datamodel /tmp/old.prisma --to-schema-datamodel prisma/schema.prisma --script
    ```
-3. Salve a saída em `netlify/database/migrations/<AAAAMMDDHHMMSS>_<descricao>/migration.sql` e faça o deploy.
+3. Salve em `apps/loja/prisma/migrations/<AAAAMMDDHHMMSS>_<descricao>/migration.sql`, aplique no dev e publique.
 
-## Variáveis de ambiente (já configuradas em produção)
+## Variáveis de ambiente
 
-`netlify env:list` mostra os nomes. Para alterar: `netlify env:set NOME "valor" --context production`.
+### Railway (serviço `loja`) — `railway variables --set NOME=valor`
 
 | Nome | Uso |
 |---|---|
-| `NEXT_PUBLIC_SITE_URL` | `https://we-pink-rosa.com.br` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referência ao plugin Postgres) |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.we-pink-rosa.com.br` (links do cliente, sucesso/cancelamento do checkout) |
+| `NEXT_PUBLIC_ASSETS_URL` | `https://www.we-pink-rosa.com.br` (origem das fotos nas páginas da loja) |
+| `LOJA_PUBLIC_URL` | `https://<serviço>.up.railway.app` (webhook da Dotfy e cron do pós-venda chegam direto aqui) |
+| `CANONICAL_HOST` | vazio até o corte de DNS; depois `www.we-pink-rosa.com.br` (outros hosts recebem 308, exceto webhooks) |
 | `NEXT_PUBLIC_STORE_NAME` | `PinkGo` |
 | `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS` | regras de frete |
-| `ADMIN_TOKEN` | senha do painel `/admin/pedidos` (gerada aleatoriamente; veja com `netlify env:get ADMIN_TOKEN`) |
+| `ADMIN_TOKEN` | senha do painel `/admin` (aleatória, longa) |
 | `DOTFY_MODE` | `sandbox` até a conta Dotfy existir, depois `live` |
-| `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | pós-venda: URL (n8n/Make/Zapier...) que recebe o evento `order.paid` e segredo da assinatura. Vazio = desligado. Ver `docs/POS-VENDA.md` |
 | `DOTFY_WEBHOOK_SECRET`, `DOTFY_SIGNATURE_HEADER` | assinatura dos webhooks |
 | `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | só em modo live (ver `docs/DOTFY.md`) |
+| `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | pós-venda (ver `docs/POS-VENDA.md`). Vazio = desligado |
 
-## Domínio no registro.br
+`NEXT_PUBLIC_*` entram no build: mude e faça novo deploy.
 
-O domínio já está vinculado ao site na Netlify. No painel do registro.br (DNS → editar zona), crie:
+### Cloudflare (Worker `pinkgo-vitrine`) — `apps/vitrine/wrangler.jsonc`
 
-| Tipo | Nome | Valor |
-|---|---|---|
-| A | `we-pink-rosa.com.br` (raiz) | `75.2.60.5` |
-| CNAME | `www` | `we-pink-rosa.netlify.app` |
+| Nome | Uso |
+|---|---|
+| `LOJA_ORIGIN` | `https://<serviço>.up.railway.app` |
+| `PUBLIC_HOST` | `www.we-pink-rosa.com.br` |
 
-Propagação: de minutos a algumas horas. Quando o domínio responder, a Netlify emite o certificado HTTPS automaticamente (Let's Encrypt). Acompanhe em Domain management no painel.
+A vitrine lê `NEXT_PUBLIC_SITE_URL` e `NEXT_PUBLIC_STORE_NAME` de `apps/vitrine/.env` **no build** (local, antes do `wrangler deploy`).
 
-Alternativa: delegar o DNS para a Netlify (nameservers em Domain management → Netlify DNS) e trocar os nameservers no registro.br.
+## Domínio e DNS
+
+1. Cloudflare → Add a domain → `we-pink-rosa.com.br` (plano Free) → anotar os dois nameservers.
+2. registro.br → DNS → alterar para os nameservers do Cloudflare. (Em 2026-11-13 o domínio estava `inactive`; a troca reativa.)
+3. `npm run cf:deploy -w apps/vitrine` cria o registro de `www` sozinho (Workers Custom Domain, HTTPS automático).
+4. Redirect Rule (Rules → Redirect Rules → "Redirect from root to www"): `we-pink-rosa.com.br/*` → `https://www.we-pink-rosa.com.br/$1`, 301.
+5. Conferir: `curl -sI https://we-pink-rosa.com.br/produtos` → `301` com `location: https://www.we-pink-rosa.com.br/produtos`.
+
+Só depois disso defina `CANONICAL_HOST` no Railway.
 
 ## Logs e banco
 
 ```bash
-netlify logs --source functions --since 10m      # logs do servidor (SSR)
-netlify database status --branch production      # migrations aplicadas em produção
-netlify database connect --query "SELECT ..."    # consulta no banco LOCAL de desenvolvimento
+railway logs --service loja                      # servidor da loja
+npx wrangler tail                                # Worker (dentro de apps/vitrine)
+railway connect Postgres                         # psql (se instalado); ou Prisma Studio com DATABASE_URL do Railway
 ```
 
-Pedidos e pagamentos de produção: `/admin/pedidos` (login com o `ADMIN_TOKEN`).
+Pedidos, clientes e pós-venda: `/admin` (login com o `ADMIN_TOKEN`).
 
 ## Checklist antes de divulgar
 
 - [ ] Conta Dotfy ativa e `DOTFY_MODE=live` (sem isso o checkout é simulado e qualquer visitante "paga" sem cobrança).
-- [ ] Webhook `https://we-pink-rosa.com.br/api/webhooks/dotfy` cadastrado na Dotfy.
-- [ ] DNS propagado e HTTPS ativo no domínio.
-- [ ] Teste real de compra com valor baixo.
+- [ ] Webhook `https://<serviço>.up.railway.app/api/webhooks/dotfy` cadastrado na Dotfy (domínio do Railway, não o `www`).
+- [ ] DNS no Cloudflare, `www` com HTTPS, raiz redirecionando, `CANONICAL_HOST` ligado.
+- [ ] Teste real de compra com valor baixo e pós-venda recebido pela ferramenta configurada.
