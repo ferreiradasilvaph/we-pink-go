@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "images:manifest": "tsx scripts/build-images-manifest.ts"
+    "images:manifest": "tsx scripts/build-images-manifest.ts",
+    "images:process": "tsx scripts/process-images.ts"
   },
   "devDependencies": {
     "@types/node": "^24",
@@ -17,7 +18,8 @@
     "@types/react-dom": "^19",
     "next": "16.4.3",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "sharp": "^0.35.5"
   },
   "dependencies": {
     "lucide-react": "^1.61.0",

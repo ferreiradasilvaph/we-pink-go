@@ -8,16 +8,22 @@ public/images/id-7/id-7-foto2.webp   <- demais fotos viram a galeria da página 
 ...
 ```
 
-O mapeamento pasta → produto fica em `prisma/data/catalog.ts` (campo `folder`).
+O mapeamento pasta → produto fica em `packages/shared/catalog/data.ts` (campo `folder`).
 O seed (`npm run db:seed`) lê a pasta, ordena as fotos (foto1, foto2, ...) e grava
 `image` (a primeira) e `gallery` (todas) no banco. Para adicionar ou trocar fotos,
 basta mexer na pasta e rodar o seed de novo.
 
 ## Preparar fotos novas
 
+Coloque os originais em `images-originais/id-N/` (raiz do repositório, ignorado pelo git) e rode na raiz:
+
 ```
-node scripts/process-images.js            # recorta a moldura, enquadra em 4:5, remove metadados
-node scripts/process-images.js --dry-run  # só lista o que faria
+npm run images:process               # recorta a moldura (fundo branco sobrando), enquadra em 4:5 sem margem,
+                                     # reencoda em WebP e troca os metadados por um EXIF neutro da PinkGo
+npm run images:process -- --dry-run  # só lista o que faria
+npm run images:process -- --help     # outras opções (--margin, --no-exif, --ratio, --quality...)
+npm run images:manifest              # se algum nome de arquivo mudou (ex.: .png -> .webp)
 ```
 
-Os originais ficam em `public/images-originais/` (ignorado pelo git).
+Sem `images-originais/`, o script processa esta pasta in-place e cria o backup antes.
+Script: `packages/shared/scripts/process-images.ts`.

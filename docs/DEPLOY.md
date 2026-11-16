@@ -56,7 +56,7 @@ Acompanhe o Render em dashboard.render.com → pinkgo-loja → Logs. O Worker ap
 ## Alterar o catálogo (produtos, preços, fotos)
 
 1. Edite `packages/shared/catalog/data.ts` e/ou as pastas `apps/vitrine/public/images/id-N/`.
-2. Se mexeu em fotos: `npm run images:manifest` (regenera `packages/shared/catalog/images.json`).
+2. Se mexeu em fotos: `npm run images:process` (tira a moldura, enquadra em 4:5, metadados neutros; lê `images-originais/`) e depois `npm run images:manifest` (regenera `packages/shared/catalog/images.json`).
 3. Gere a migration do catálogo: `cd apps/loja && npx tsx scripts/generate-seed-sql.ts atualiza_catalogo`.
 4. Teste local: `npm run db:migrate:deploy -w apps/loja` e `npm run dev`.
 5. Publique na ordem acima: `git push` (Render aplica a migration e sobe a loja) e depois Cloudflare (vitrine nova).

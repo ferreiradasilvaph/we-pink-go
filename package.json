@@ -17,7 +17,8 @@
     "dev": "concurrently -n loja,vitrine -c magenta,cyan \"npm run dev -w apps/loja\" \"npm run dev -w apps/vitrine\"",
     "dev:vitrine": "npm run dev -w apps/vitrine",
     "build:vitrine": "npm run build -w apps/vitrine",
-    "images:manifest": "npm run images:manifest -w packages/shared"
+    "images:manifest": "npm run images:manifest -w packages/shared",
+    "images:process": "npm run images:process -w packages/shared --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"
