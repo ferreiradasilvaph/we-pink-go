@@ -7,14 +7,7 @@ const ADMIN_HEADERS = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@pinkgo/shared"],
-  // A loja vive atras do Worker do Cloudflare no mesmo dominio da vitrine; os assets precisam de um
-  // prefixo proprio para nao colidir com o /_next/static da vitrine.
-  assetPrefix: "/loja-assets",
-  experimental: {
-    serverActions: {
-      allowedOrigins: ["www.we-pink-rosa.com.br", "localhost:8787", "localhost:3004", "localhost:3002"],
-    },
-  },
+  // Admin e pedido: nunca indexar nem vazar a URL (que carrega o token de acesso) pelo Referer.
   async headers() {
     return [
       { source: "/admin/:path*", headers: ADMIN_HEADERS },
@@ -30,7 +23,7 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // Fotos ja sao .webp processadas e moram na vitrine (Cloudflare): sem otimizacao no servidor.
+    // Fotos ja sao .webp processadas (npm run images:process): sem /_next/image no servidor.
     unoptimized: true,
   },
 };

@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { adminLoginAction } from "@/app/actions/admin";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Entrar no painel",
   robots: { index: false, follow: false },

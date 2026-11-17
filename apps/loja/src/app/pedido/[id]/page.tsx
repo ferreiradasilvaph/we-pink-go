@@ -8,6 +8,8 @@ import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage"
 import { OrderStatusWatcher, ClearCartOnPaid } from "@/components/checkout/OrderStatusWatcher";
 import type { PaymentStatus } from "@/lib/dotfy";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Seu pedido" };
 
 const STATUS_UI: Record<PaymentStatus, { icon: React.ReactNode; tone: string; text: string }> = {

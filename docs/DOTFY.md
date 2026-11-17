@@ -31,7 +31,7 @@ Se a Dotfy fornecer apenas um **link de checkout** (sem API), preencha `DOTFY_CH
 
 ### 2. Cadastrar o webhook no painel da Dotfy
 
-URL: `https://pinkgo-loja.onrender.com/api/webhooks/dotfy` (domínio do Render = `LOJA_PUBLIC_URL`; o webhook não passa pelo Worker do Cloudflare)
+URL: `https://www.seudominio.com.br/api/webhooks/dotfy` (mesmo domínio da loja, `NEXT_PUBLIC_SITE_URL`)
 Eventos: criação, aprovação, recusa, cancelamento, estorno e chargeback.
 
 ### 3. Ajustar os mapeadores (se o formato for diferente)

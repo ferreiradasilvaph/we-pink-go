@@ -1,67 +1,61 @@
-# Publicação: vitrine no Cloudflare + loja no Render (gratuito) + banco no Neon (gratuito)
+# Publicação: app única na Vercel + banco no Neon + domínio na GoDaddy
 
-Domínio: `https://www.we-pink-rosa.com.br` (um só domínio para tudo; a raiz redireciona para `www`).
-Desenho e decisões: `docs/superpowers/specs/2026-11-13-cloudflare-railway-split-design.md`.
+Desenho e decisões: `docs/superpowers/specs/2026-11-17-vercel-app-unica-design.md`.
 
 ## Arquitetura em produção
 
 | Peça | Onde | O quê |
 |---|---|---|
-| **Vitrine** (`apps/vitrine`) | Cloudflare Worker + Static Assets | home, categorias, produto, listagem, busca, ajuda, carrinho, 404 e as fotos (`/images`). Export estático do Next (`out/`). |
-| **Loja** (`apps/loja`) | Render (Web Service, plano Free) | `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda. Assets em `/loja-assets/_next/*`. |
-| **Banco** | Neon Postgres (plano Free, 0,5 GB) | migrations Prisma em `apps/loja/prisma/migrations/` aplicadas no fim do build do Render |
-| **Roteamento** | Worker (`apps/vitrine/worker/`) | encaminha `/checkout`, `/pedido`, `/admin`, `/api`, `/loja-assets` para `LOJA_ORIGIN`; o resto é asset estático. Um cron do Worker (a cada 10 min) mantém a loja acordada, porque o Render Free dorme após 15 min sem acesso |
-| **DNS** | Cloudflare (nameservers trocados no registro.br) | Worker Custom Domain em `www`; Redirect Rule da raiz para `www` |
+| **App** (`apps/loja`) | Vercel (projeto Next.js, Root Directory `apps/loja`) | tudo: catálogo (estático, gerado no build), carrinho, `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda, fotos (`/images`) |
+| **Banco** | Neon Postgres (integração da Vercel ou conta própria) | migrations Prisma em `apps/loja/prisma/migrations/`, aplicadas no `buildCommand` (`vercel.json`) |
+| **Cron** | Vercel Cron Jobs (`apps/loja/vercel.json`) | `GET /api/postsale/retry` a cada 15 min, autenticado pelo `CRON_SECRET` |
+| **DNS** | GoDaddy | registro `A` da raiz e `CNAME` do `www` apontando para a Vercel (valores na tela de domínios do projeto) |
 
-O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog` e alimenta os dois lados: a vitrine no build e o banco via migration SQL gerada. Estoque e preço **reais** são conferidos pela vitrine no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
+O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog`: as páginas de catálogo são geradas no build a partir dele e o banco recebe o mesmo conteúdo via migration SQL gerada. Estoque e preço **reais** são conferidos no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
+
+> **Plano da Vercel.** O plano Hobby é só para uso pessoal, não comercial. Uma loja precisa do **Pro**. O Hobby também limita Cron Jobs a 1 execução por dia (o reenvio do pós-venda ficaria diário).
 
 ## Desenvolvimento local
 
 ```bash
-# Postgres local (uma vez)
 docker run -d --name pinkgo-pg -e POSTGRES_USER=pinkgo -e POSTGRES_PASSWORD=pinkgo -e POSTGRES_DB=pinkgo_dev -p 5433:5432 postgres:17-alpine
-cp apps/loja/.env.example apps/loja/.env          # DATABASE_URL já aponta para o container
-cp apps/vitrine/.env.example apps/vitrine/.env
+cp apps/loja/.env.example apps/loja/.env   # DATABASE_URL já aponta para o Docker acima
 npm install
-npm run db:migrate:deploy -w apps/loja           # cria tabelas e carrega o catálogo
-
-npm run dev        # loja em 3002 + vitrine em 3004 (concurrently)
+npm run db:migrate:deploy -w apps/loja      # tabelas + catálogo
+npm run dev                                 # http://localhost:3002
 ```
 
-Navegue em **http://localhost:3004**: a vitrine em dev reescreve `/checkout`, `/pedido`, `/admin`, `/api` e `/loja-assets` para a loja em 3002, imitando o Worker. Admin: `http://localhost:3004/admin` (token = `ADMIN_TOKEN` do `.env`).
+Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem conta Dotfy o checkout roda em **modo sandbox**.
+Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
-Para testar o Worker de verdade (`wrangler dev`, porta 8787), a loja precisa estar em modo produção, porque o cliente de HMR do `next dev` não atravessa o proxy:
+## Primeiro deploy
 
-```bash
-npm run build:loja && (cd apps/loja && npx next start -p 3002)
-npm run build:vitrine && npm run cf:dev -w apps/vitrine      # http://localhost:8787
-```
+1. `vercel login` (conta do dono da loja) e, na raiz do repositório, `vercel link` escolhendo **Root Directory = `apps/loja`**. A Vercel detecta o workspace npm e instala as dependências na raiz.
+2. Banco: **Storage → Neon** no painel do projeto (ou `vercel integration add neon`). A integração cria `DATABASE_URL` sozinha. Use a connection string **pooled**.
+3. Variáveis (tabela abaixo): `vercel env add NOME production` ou pelo painel. Gere `ADMIN_TOKEN` e `CRON_SECRET` aleatórios (`openssl rand -hex 32`).
+4. `vercel --prod` (ou `git push` com a integração GitHub ligada). O build roda `prisma migrate deploy` e depois `next build`.
+5. Smoke no domínio `*.vercel.app`: home com fotos, produto → adicionar → `/checkout` com carrinho, pagamento sandbox até `/pedido/[id]`, `/admin/login`.
+6. Domínio (abaixo). Depois, atualize `NEXT_PUBLIC_SITE_URL` para o domínio final e faça novo deploy (`NEXT_PUBLIC_*` entra no build).
 
-`apps/vitrine/.dev.vars` (copie de `.dev.vars.example`) define `LOJA_ORIGIN=http://localhost:3002`.
+## Domínio comprado na GoDaddy
 
-Checagens: `npm run typecheck`, `npm run lint`, `npm test` (raiz; roda em todos os workspaces).
-
-## Publicar uma nova versão
-
-Ordem: **banco/loja primeiro, vitrine depois** (a vitrine só mostra o que a loja já sabe servir).
-
-```bash
-git add -A && git commit -m "..."
-git push                                   # o Render faz o deploy da branch master sozinho (render.yaml); o build aplica as migrations
-npm run cf:deploy -w apps/vitrine          # next build (export) + wrangler deploy
-```
-
-Acompanhe o Render em dashboard.render.com → pinkgo-loja → Logs. O Worker aparece em `npx wrangler deployments list` (dentro de `apps/vitrine`).
+1. Vercel: **Settings → Domains** do projeto, adicione `seudominio.com.br` e `www.seudominio.com.br`. Escolha qual redireciona para qual (recomendado: raiz → `www`, 308). A tela mostra os registros esperados.
+2. GoDaddy: **DNS → Registros**. Crie/edite:
+   - `A` · nome `@` · valor que a Vercel mostrar (hoje `76.76.21.21`) · TTL padrão
+   - `CNAME` · nome `www` · valor `cname.vercel-dns.com`
+   Apague registros `A`/`CNAME` antigos de `@` e `www` (a GoDaddy cria um "parked" por padrão).
+3. Aguarde a Vercel marcar os dois como válidos (minutos a algumas horas). O certificado TLS é automático.
+4. Alternativa: trocar os nameservers da GoDaddy pelos da Vercel (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`). Só faça isso se o domínio não tiver e-mail ou outros serviços que dependam do DNS da GoDaddy.
 
 ## Alterar o catálogo (produtos, preços, fotos)
 
-1. Edite `packages/shared/catalog/data.ts` e/ou as pastas `apps/vitrine/public/images/id-N/`.
+1. Edite `packages/shared/catalog/data.ts` e/ou as pastas `apps/loja/public/images/id-N/`.
 2. Se mexeu em fotos: `npm run images:process` (tira a moldura, enquadra em 4:5, metadados neutros; lê `images-originais/`) e depois `npm run images:manifest` (regenera `packages/shared/catalog/images.json`).
 3. Gere a migration do catálogo: `cd apps/loja && npx tsx scripts/generate-seed-sql.ts atualiza_catalogo`.
 4. Teste local: `npm run db:migrate:deploy -w apps/loja` e `npm run dev`.
-5. Publique na ordem acima: `git push` (Render aplica a migration e sobe a loja) e depois Cloudflare (vitrine nova).
+5. Publique: um único deploy aplica a migration e gera as páginas novas.
 
-Entre os dois deploys a vitrine antiga já mostra o preço novo pela consulta de disponibilidade. Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert por slug, ids `prod_<slug>`/`cat_<slug>`) e desativa produtos removidos.
+Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert por slug, ids `prod_<slug>`/`cat_<slug>`) e desativa produtos removidos.
 
 ## Alterar o schema (tabelas)
 
@@ -73,61 +67,34 @@ Entre os dois deploys a vitrine antiga já mostra o preço novo pela consulta de
    ```
 3. Salve em `apps/loja/prisma/migrations/<AAAAMMDDHHMMSS>_<descricao>/migration.sql`, aplique no dev e publique.
 
-## Variáveis de ambiente
-
-### Render (serviço `pinkgo-loja`) — `render.yaml` + painel (Environment)
+## Variáveis de ambiente (projeto na Vercel)
 
 | Nome | Uso |
 |---|---|
-| `DATABASE_URL` | connection string **pooled** do Neon (`...-pooler...neon.tech/neondb?sslmode=require`), definida no painel do Render |
-| `NEXT_PUBLIC_SITE_URL` | `https://www.we-pink-rosa.com.br` (links do cliente, sucesso/cancelamento do checkout) |
-| `NEXT_PUBLIC_ASSETS_URL` | `https://www.we-pink-rosa.com.br` (origem das fotos nas páginas da loja) |
-| `LOJA_PUBLIC_URL` | `https://pinkgo-loja.onrender.com` (webhook da Dotfy e cron do pós-venda chegam direto aqui) |
-| `CANONICAL_HOST` | vazio até o corte de DNS; depois `www.we-pink-rosa.com.br` (requisições sem o segredo do Worker e por outro host recebem 308, exceto webhooks) |
-| `PROXY_SECRET` | gerado pelo Render; copie o mesmo valor para o Worker com `npx wrangler secret put PROXY_SECRET` (em `apps/vitrine`). É como a loja sabe que a requisição veio do Cloudflare |
+| `DATABASE_URL` | connection string **pooled** do Neon (`...-pooler...neon.tech/...?sslmode=require`); criada pela integração |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.seudominio.com.br` (links do cliente, sucesso/cancelamento e webhook do checkout, `metadataBase`) |
 | `NEXT_PUBLIC_STORE_NAME` | `PinkGo` |
 | `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS` | regras de frete |
-| `ADMIN_TOKEN` | senha do painel `/admin` (o Render gera um valor aleatório; veja em Environment) |
+| `ADMIN_TOKEN` | senha do painel `/admin` e do reenvio manual do pós-venda |
+| `CRON_SECRET` | a Vercel envia `Authorization: Bearer <CRON_SECRET>` nos Cron Jobs; sem ele o cron recebe 200 com uma dica e não reenvia nada |
 | `DOTFY_MODE` | `sandbox` até a conta Dotfy existir, depois `live` |
 | `DOTFY_WEBHOOK_SECRET`, `DOTFY_SIGNATURE_HEADER` | assinatura dos webhooks |
 | `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | só em modo live (ver `docs/DOTFY.md`) |
 | `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | pós-venda (ver `docs/POS-VENDA.md`). Vazio = desligado |
 
-`NEXT_PUBLIC_*` entram no build: mude e faça novo deploy.
+`NEXT_PUBLIC_*` entram no build: mude e faça novo deploy. Marque `DOTFY_*`, `ADMIN_TOKEN`, `CRON_SECRET` e `POSTSALE_WEBHOOK_SECRET` como *Sensitive*.
 
-### Cloudflare (Worker `pinkgo-vitrine`) — `apps/vitrine/wrangler.jsonc`
+## Logs e operação
 
-| Nome | Uso |
-|---|---|
-| `LOJA_ORIGIN` | `https://pinkgo-loja.onrender.com` |
-| `PUBLIC_HOST` | `www.we-pink-rosa.com.br` |
-| `PROXY_SECRET` (secret) | mesmo valor do Render; `npx wrangler secret put PROXY_SECRET` |
-
-A vitrine lê `NEXT_PUBLIC_SITE_URL` e `NEXT_PUBLIC_STORE_NAME` de `apps/vitrine/.env` **no build** (local, antes do `wrangler deploy`).
-
-## Domínio e DNS
-
-1. Cloudflare → Add a domain → `we-pink-rosa.com.br` (plano Free) → anotar os dois nameservers.
-2. registro.br → DNS → alterar para os nameservers do Cloudflare. (Em 2026-11-13 o domínio estava `inactive`; a troca reativa.)
-3. `npm run cf:deploy -w apps/vitrine` cria o registro de `www` sozinho (Workers Custom Domain, HTTPS automático).
-4. Redirect Rule (Rules → Redirect Rules → "Redirect from root to www"): `we-pink-rosa.com.br/*` → `https://www.we-pink-rosa.com.br/$1`, 301.
-5. Conferir: `curl -sI https://we-pink-rosa.com.br/produtos` → `301` com `location: https://www.we-pink-rosa.com.br/produtos`.
-
-Só depois disso defina `CANONICAL_HOST` no Render, e confira: `curl -sI https://pinkgo-loja.onrender.com/admin` → `308` para o `www`; pelo `www` o admin continua abrindo (o Worker envia o `PROXY_SECRET`).
-
-## Logs e banco
-
-```bash
-npx wrangler tail                                # Worker (dentro de apps/vitrine)
-# Loja: dashboard.render.com → pinkgo-loja → Logs
-# Banco: console.neon.tech → SQL Editor, ou Prisma Studio com a DATABASE_URL do Neon
-```
-
-Pedidos, clientes e pós-venda: `/admin` (login com o `ADMIN_TOKEN`).
+- `vercel logs <deployment-url>` ou painel **Logs** do projeto (funções, cron, build).
+- Cron: painel **Settings → Cron Jobs** mostra as últimas execuções de `/api/postsale/retry`.
+- Rollback: **Deployments → Promote to Production** em um deploy anterior.
 
 ## Checklist antes de divulgar
 
-- [ ] Conta Dotfy ativa e `DOTFY_MODE=live` (sem isso o checkout é simulado e qualquer visitante "paga" sem cobrança).
-- [ ] Webhook `https://pinkgo-loja.onrender.com/api/webhooks/dotfy` cadastrado na Dotfy (domínio do Render, não o `www`).
-- [ ] DNS no Cloudflare, `www` com HTTPS, raiz redirecionando, `CANONICAL_HOST` ligado.
-- [ ] Teste real de compra com valor baixo e pós-venda recebido pela ferramenta configurada.
+- [ ] Plano Pro ativo na conta da Vercel.
+- [ ] Domínio válido na Vercel, raiz redirecionando para `www`, `https://` abrindo sem aviso.
+- [ ] `NEXT_PUBLIC_SITE_URL` com o domínio final e deploy refeito depois disso.
+- [ ] Compra de teste em sandbox até `/pedido/[id]` pago; pós-venda entregue (ou desligado de propósito).
+- [ ] `/admin` só com o token; `/admin` e `/pedido` com `X-Robots-Tag: noindex`.
+- [ ] Webhook da Dotfy (quando a conta existir) apontando para `https://www.seudominio.com.br/api/webhooks/dotfy`.

@@ -1,10 +1,11 @@
 // Prisma schema — loja PinkGo
-// Banco: Postgres do Railway em todos os ambientes (produção: database padrão; dev: pinkgo_dev).
-// DATABASE_URL vem do .env (dev) ou das variáveis do serviço no Railway.
+// Banco: Postgres no Neon (produção, via Vercel) e em Docker local (dev: pinkgo_dev, porta 5433).
+// DATABASE_URL vem do .env (dev) ou das variáveis do projeto na Vercel.
 
 generator client {
   provider      = "prisma-client-js"
-  binaryTargets = ["native"] // gerado na própria máquina/imagem que roda (Railway builda no Linux)
+  // native: máquina de dev; rhel-openssl-3.0.x: runtime das funções da Vercel.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import type { Category } from "../../lib/types";
 import { Logo } from "./Logo";

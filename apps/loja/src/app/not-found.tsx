@@ -1,4 +1,4 @@
-import { AppLink as Link } from "@pinkgo/shared/ui/components/AppLink";
+import Link from "next/link";
 
 export default function NotFound() {
   return (

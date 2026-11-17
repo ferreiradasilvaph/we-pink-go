@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Truck, ShieldCheck, RefreshCw } from "lucide-react";
 import { getAllActiveProducts, getProductBySlug, getRelatedProducts } from "@pinkgo/shared/catalog";
-import { AppLink as Link } from "@pinkgo/shared/ui/components/AppLink";
+import Link from "next/link";
 import { ProductGallery } from "@pinkgo/shared/ui/components/product/ProductGallery";
 import { DiscountSticker } from "@pinkgo/shared/ui/components/product/PriceTag";
 import { SectionHeading } from "@pinkgo/shared/ui/components/product/SectionHeading";

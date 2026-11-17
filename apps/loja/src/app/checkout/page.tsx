@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { getDotfyMode } from "@/lib/dotfy";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Finalizar compra" };
 
 export default function CheckoutPage() {

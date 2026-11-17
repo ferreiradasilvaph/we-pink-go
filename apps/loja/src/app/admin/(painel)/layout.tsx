@@ -4,6 +4,8 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { adminLogoutAction } from "@/app/actions/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "Painel", template: "Admin · %s" },
   robots: { index: false, follow: false },

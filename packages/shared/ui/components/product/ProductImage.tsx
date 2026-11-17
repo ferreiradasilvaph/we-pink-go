@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { absoluteImage } from "../../lib/images";
 
 /**
  * Imagem do produto com fallback elegante. As fotos reais vão em /public/images/<slug>.jpg;
@@ -30,7 +29,7 @@ export function ProductImage({
     <div className={`relative overflow-hidden bg-blush ${className}`}>
       {!failed ? (
         <Image
-          src={absoluteImage(src)}
+          src={src}
           alt={alt}
           fill
           sizes={sizes}

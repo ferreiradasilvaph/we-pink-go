@@ -99,14 +99,12 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 - **Um disparo por pedido**: webhooks repetidos da Dotfy para o mesmo pedido não geram novo envio.
 - Uma falha no pós-venda **nunca** impede a confirmação do pagamento nem a baixa de estoque.
 - Reenvio manual: botão **Reenviar pendentes** (todos os `PENDING`/`FAILED`) ou **Reenviar** em uma linha específica (funciona até para `DEAD`). O reenvio usa a URL e o segredo atuais do ambiente, então corrigir a configuração e reenviar resolve a maioria dos casos.
-- Reenvio automático: agende um cron (na hospedagem, no n8n, ou em um serviço como cron-job.org) chamando
+- Reenvio automático: o Cron Job da Vercel (`apps/loja/vercel.json`) chama `GET /api/postsale/retry` a cada 15 min com `Authorization: Bearer $CRON_SECRET` (variável do projeto; no plano Hobby o cron roda só 1x/dia). Um cron externo (n8n, cron-job.org) também funciona:
 
   ```bash
-  curl -X POST https://pinkgo-loja.onrender.com/api/postsale/retry \
+  curl -X POST https://www.seudominio.com.br/api/postsale/retry \
        -H "Authorization: Bearer $ADMIN_TOKEN"
   ```
-
-  Use o domínio do Render (`LOJA_PUBLIC_URL`): essa rota responde direto lá, sem passar pelo Worker do Cloudflare.
 
   A resposta é `{"retried": N, "sent": M}`. A cada 10 ou 15 minutos é suficiente.
 

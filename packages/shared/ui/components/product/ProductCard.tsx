@@ -1,4 +1,4 @@
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import type { Product } from "../../lib/types";
 import { ProductImage } from "./ProductImage";
 import { PriceTag, DiscountSticker } from "./PriceTag";

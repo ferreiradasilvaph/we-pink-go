@@ -1,4 +1,4 @@
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import type { Product } from "../../lib/types";
 import { HeroProductShowcase } from "./HeroProductShowcase";
 import { formatBRL } from "../../lib/money";

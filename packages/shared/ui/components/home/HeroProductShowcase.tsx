@@ -1,6 +1,6 @@
 "use client";
 
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Product } from "../../lib/types";
 import { ProductImage } from "../product/ProductImage";

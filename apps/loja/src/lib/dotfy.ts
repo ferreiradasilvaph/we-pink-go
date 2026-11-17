@@ -75,11 +75,6 @@ export function getSiteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
-/** URL pública do app da loja no Railway (webhooks chegam direto aqui, sem passar pelo Worker). */
-export function getLojaPublicUrl() {
-  return (process.env.LOJA_PUBLIC_URL ?? getSiteUrl()).replace(/\/$/, "");
-}
-
 /** Converte nosso pedido no payload que a API da Dotfy espera. Ajuste conforme a doc oficial. */
 export function toDotfyPayload(input: DotfyCheckoutInput) {
   return {

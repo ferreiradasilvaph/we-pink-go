@@ -6,6 +6,8 @@ import { getDotfyMode } from "@/lib/dotfy";
 import { formatBRL, installmentCents } from "@pinkgo/shared/ui/lib/money";
 import { simulateDotfyPaymentAction } from "@/app/actions/sandbox";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Checkout Dotfy (sandbox)" };
 
 export default async function SandboxCheckoutPage(props: PageProps<"/checkout/sandbox/[orderId]">) {

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import type { Category } from "../../lib/types";
 import { Logo } from "./Logo";
 import { BrandLink } from "./BrandLink";

@@ -11,10 +11,10 @@
  *      DateTime fixa). As datas do arquivo também são zeradas para uma data neutra.
  *
  * Fonte dos pixels: `images-originais/` na raiz do repositório (backup dos originais, fora do
- * git). Se ela não existir, processa `apps/vitrine/public/images` in-place e cria o backup antes.
+ * git). Se ela não existir, processa `apps/loja/public/images` in-place e cria o backup antes.
  *
  * Uso (na raiz):
- *   npm run images:process                      # originais -> apps/vitrine/public/images
+ *   npm run images:process                      # originais -> apps/loja/public/images
  *   npm run images:process -- --dry-run         # só lista o que faria
  *   npm run images:process -- --margin 0.05     # com margem de 5% em volta do produto
  *   npm run images:process -- --no-exif         # arquivo sem metadado algum
@@ -225,7 +225,7 @@ function parseArgs(argv: string[]): Args {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const publicImages = path.join(repoRoot, "apps", "vitrine", "public", "images");
+  const publicImages = path.join(repoRoot, "apps", "loja", "public", "images");
   const backupDir = path.join(repoRoot, "images-originais");
 
   let src: string;

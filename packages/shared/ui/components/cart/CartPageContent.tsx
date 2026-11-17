@@ -1,6 +1,6 @@
 "use client";
 
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { useCart, cartSubtotal, cartSavings } from "../../store/cart";
 import { formatBRL, formatInstallments, FREE_SHIPPING_THRESHOLD_CENTS } from "../../lib/money";

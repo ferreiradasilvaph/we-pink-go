@@ -1,4 +1,4 @@
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import type { Category } from "../../lib/types";
 
 const SORTS: { value: string; label: string }[] = [

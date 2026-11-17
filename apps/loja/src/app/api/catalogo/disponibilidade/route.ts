@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { parseSlugs, type Availability } from "@/lib/availability";
 
 /**
- * Estoque/preço reais para a vitrine estática.
+ * Estoque/preço reais para as páginas estáticas do catálogo.
  * GET /api/catalogo/disponibilidade?slugs=a,b → { a: { active, stock, priceCents }, ... }
  */
 export async function GET(req: Request) {

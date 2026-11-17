@@ -7,7 +7,6 @@ import { CartDrawer } from "@pinkgo/shared/ui/components/cart/CartDrawer";
 import { PromoMarquee } from "@pinkgo/shared/ui/components/layout/PromoMarquee";
 import { getCategories } from "@pinkgo/shared/catalog";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
-import { AppProvider } from "@pinkgo/shared/ui/lib/app-context";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -21,8 +20,6 @@ const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
 });
 
-// Loja (checkout, pedido, admin): sempre no servidor; pedidos e pagamentos vêm do banco a cada requisição.
-export const dynamic = "force-dynamic";
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME ?? "PinkGo";
 
@@ -46,13 +43,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${manrope.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
-        <AppProvider app="loja">
-          <PromoMarquee />
-          <Header categories={categories} storeName={storeName} />
-          <main className="flex-1">{children}</main>
-          <Footer categories={categories} storeName={storeName} newsletter={<NewsletterForm />} />
-          <CartDrawer />
-        </AppProvider>
+        <PromoMarquee />
+        <Header categories={categories} storeName={storeName} />
+        <main className="flex-1">{children}</main>
+        <Footer categories={categories} storeName={storeName} newsletter={<NewsletterForm />} />
+        <CartDrawer />
       </body>
     </html>
   );

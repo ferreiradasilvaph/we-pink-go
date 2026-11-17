@@ -1,6 +1,6 @@
 "use client";
 
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, ShieldCheck, Star } from "lucide-react";
 import { TestimonialAvatar } from "./TestimonialAvatar";

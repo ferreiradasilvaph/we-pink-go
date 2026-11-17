@@ -5,6 +5,8 @@ import { ORDER_STATUS_LABEL } from "@/lib/orders";
 import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 import type { PaymentStatus } from "@/lib/dotfy";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Meus pedidos" };
 
 export default async function LookupOrdersPage(props: PageProps<"/pedido/consultar">) {

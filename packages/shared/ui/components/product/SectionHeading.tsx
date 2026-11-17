@@ -1,4 +1,4 @@
-import { AppLink as Link } from "../AppLink";
+import Link from "next/link";
 
 export function SectionHeading({
   title,
