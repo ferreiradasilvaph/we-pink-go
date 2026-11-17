@@ -54,7 +54,7 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
    # opcionais: POSTSALE_WEBHOOK_URL, POSTSALE_WEBHOOK_SECRET, DOTFY_API_KEY etc.
    ```
    Variáveis públicas (`NEXT_PUBLIC_*`, fretes, `DOTFY_MODE`) já estão em `wrangler.jsonc` e `.env.production`.
-3. `npm run cf:deploy` (na raiz ou em `apps/loja`). O Worker sobe em `https://pinkgo.<sua-conta>.workers.dev`.
+3. `npm run cf:deploy` (na raiz ou em `apps/loja`). O Worker sobe em `https://pinkgo.pedro-senac.workers.dev`.
 4. Smoke nesse endereço: home com fotos, produto → adicionar → `/checkout`, pagamento sandbox até `/pedido/[id]`, `/admin/login`.
 
 ## Deploy automático (GitHub Actions)
@@ -74,7 +74,7 @@ Os segredos do Worker (passo 2 acima) são definidos uma vez pelo `wrangler secr
 O Workers só liga um domínio próprio (**Custom Domain**) quando a zona DNS está no Cloudflare. Hoje `operza.com.br` usa os nameservers da GoDaddy, então há duas opções:
 
 1. **Mover o DNS de `operza.com.br` para o Cloudflare (recomendado, gratuito).** Em dash.cloudflare.com → Add a site → `operza.com.br` → plano Free. O Cloudflare importa os registros existentes; confira a lista e troque na GoDaddy os nameservers pelos dois que o Cloudflare indicar. Depois, no Worker: **Settings → Domains & Routes → Add → Custom Domain** → `pinkgo.operza.com.br`. O registro A `pinkgo → 216.24.57.1` feito para o Render deve ser **apagado** (o Cloudflare cria o registro certo sozinho). Certificado automático.
-2. **Ficar no `workers.dev`** (`https://pinkgo.<sua-conta>.workers.dev`) enquanto o item 1 não é feito. Nesse caso ajuste `NEXT_PUBLIC_SITE_URL` em `wrangler.jsonc` e `.env.production` para esse endereço e faça novo deploy.
+2. **Ficar no `workers.dev`** (`https://pinkgo.pedro-senac.workers.dev`) enquanto o item 1 não é feito. Nesse caso ajuste `NEXT_PUBLIC_SITE_URL` em `wrangler.jsonc` e `.env.production` para esse endereço e faça novo deploy.
 
 ## Alterar o catálogo (produtos, preços, fotos)
 
