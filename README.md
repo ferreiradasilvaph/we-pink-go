@@ -2,15 +2,15 @@
 
 Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream e hair.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres no Neon) · Zustand · Zod · checkout Dotfy · Vercel**.
+Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres no Neon) · Zustand · Zod · checkout Dotfy · Render**.
 
 ## Estrutura (monorepo, npm workspaces)
 
 ```
 apps/loja/         a app inteira: catálogo (estático no build), carrinho, checkout, pedido, admin, APIs,
-                   webhooks, pós-venda, Prisma, fotos em public/images → Vercel
+                   webhooks, pós-venda, Prisma, fotos em public/images → Render (Free)
 packages/shared/   catálogo (dados + manifesto de fotos), carrinho, componentes e tema; scripts de imagem
-docs/DEPLOY.md     dev local, publicação na Vercel, variáveis, domínio na GoDaddy
+docs/DEPLOY.md     dev local, publicação no Render, variáveis, subdomínio na GoDaddy
 docs/DOTFY.md      integração com o checkout Dotfy (sandbox hoje; como ligar a conta real)
 docs/POS-VENDA.md  webhook order.paid para n8n/Make/Zapier
 ```
@@ -43,4 +43,4 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
 ## Produção
 
-Um projeto na Vercel (Root Directory `apps/loja`), Postgres no Neon, domínio comprado na GoDaddy apontado por DNS. Passo a passo em `docs/DEPLOY.md`.
+Um Web Service no Render (plano Free, `render.yaml`), Postgres no Neon, subdomínio da GoDaddy apontado por DNS, cron-job.org como keep-alive e reenvio do pós-venda. Passo a passo em `docs/DEPLOY.md`.

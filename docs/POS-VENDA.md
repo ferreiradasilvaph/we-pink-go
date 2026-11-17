@@ -34,14 +34,14 @@ Corpo (`order.paid`):
   "event": "order.paid",
   "test": false,
   "sentAt": "2026-11-13T17:05:49.606Z",
-  "store": { "name": "PinkGo", "url": "https://www.we-pink-rosa.com.br" },
+  "store": { "name": "PinkGo", "url": "https://pinkgo.operza.com.br" },
   "order": {
     "id": "cmh...",
     "number": "PG-7K2M9Q",
     "status": "PAID",
     "createdAt": "2026-11-13T17:05:27.736Z",
     "paidAt": "2026-11-13T17:30:00.000Z",
-    "trackingUrl": "https://www.we-pink-rosa.com.br/pedido/cmh...?t=<token>",
+    "trackingUrl": "https://pinkgo.operza.com.br/pedido/cmh...?t=<token>",
     "currency": "BRL",
     "subtotalCents": 7990, "shippingCents": 1990, "discountCents": 0, "totalCents": 9980,
     "subtotalFormatted": "R$ 79,90", "shippingFormatted": "R$ 19,90",
@@ -53,7 +53,7 @@ Corpo (`order.paid`):
         "quantity": 1,
         "priceCents": 5990,
         "priceFormatted": "R$ 59,90",
-        "image": "https://www.we-pink-rosa.com.br/images/id-15/id-15-foto1.webp"
+        "image": "https://pinkgo.operza.com.br/images/id-15/id-15-foto1.webp"
       }
     ],
     "shippingAddress": {
@@ -99,10 +99,10 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 - **Um disparo por pedido**: webhooks repetidos da Dotfy para o mesmo pedido não geram novo envio.
 - Uma falha no pós-venda **nunca** impede a confirmação do pagamento nem a baixa de estoque.
 - Reenvio manual: botão **Reenviar pendentes** (todos os `PENDING`/`FAILED`) ou **Reenviar** em uma linha específica (funciona até para `DEAD`). O reenvio usa a URL e o segredo atuais do ambiente, então corrigir a configuração e reenviar resolve a maioria dos casos.
-- Reenvio automático: o Cron Job da Vercel (`apps/loja/vercel.json`) chama `GET /api/postsale/retry` a cada 15 min com `Authorization: Bearer $CRON_SECRET` (variável do projeto; no plano Hobby o cron roda só 1x/dia). Um cron externo (n8n, cron-job.org) também funciona:
+- Reenvio automático: um job no cron-job.org chama `GET /api/postsale/retry` a cada 10 min com `Authorization: Bearer $CRON_SECRET` (variável gerada pelo Render); a mesma chamada mantém o serviço Free acordado. Qualquer outro cron (n8n etc.) também funciona:
 
   ```bash
-  curl -X POST https://www.seudominio.com.br/api/postsale/retry \
+  curl -X POST https://pinkgo.operza.com.br/api/postsale/retry \
        -H "Authorization: Bearer $ADMIN_TOKEN"
   ```
 

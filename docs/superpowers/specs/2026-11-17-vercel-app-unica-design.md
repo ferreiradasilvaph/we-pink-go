@@ -90,3 +90,17 @@ segredo de proxy, prefixo de assets, dois layouts, duas versões do mesmo formul
   páginas de catálogo como estáticas (○/●) e checkout/pedido/admin como dinâmicas (ƒ).
 - No navegador: home com fotos, produto → adicionar → `/checkout` com carrinho preenchido; `/admin/login`
   e painel; nenhum 404 de `_next/static`.
+
+## Adendo (2026-11-17, mesmo dia): hospedagem no Render Free em vez da Vercel
+
+O usuário informou que não tem condições de pagar o plano Pro da Vercel, exigido para uso comercial.
+Entre as opções gratuitas apresentadas (Render Free + Neon; Cloudflare Workers com OpenNext; Vercel Hobby
+contra os termos), escolheu **Render Free + Neon** (aprovado em chat). A junção das apps continua valendo
+integralmente; muda só a casca de hospedagem:
+
+- `render.yaml` recriado para a app única (serviço `pinkgo`, branch `master`, migrations no fim do build).
+- `apps/loja/vercel.json` removido; projeto `pinkgo` na Vercel apagado; Prisma volta a `binaryTargets = ["native"]`.
+- Keep-alive do Render Free e reenvio do pós-venda num único job do cron-job.org (`GET /api/postsale/retry`
+  com `Bearer CRON_SECRET`, a cada 10 min). A rota já aceita `CRON_SECRET` além de `ADMIN_TOKEN`.
+- Domínio: subdomínio na GoDaddy (registro A `pinkgo` → `216.24.57.1`, feito pelo usuário em 17/11) e
+  cadastro do mesmo nome em Custom Domains do serviço.

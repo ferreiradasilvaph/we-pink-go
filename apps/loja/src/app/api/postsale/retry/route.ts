@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 /**
  * Reenvia webhooks de pós-venda que falharam.
  *
- * Autorização: `Authorization: Bearer <token>`, onde o token é o `ADMIN_TOKEN` (cron externo, curl)
- * ou o `CRON_SECRET` (cabeçalho que a Vercel envia automaticamente nos Cron Jobs, que usam GET).
+ * Autorização: `Authorization: Bearer <token>`, onde o token é o `ADMIN_TOKEN` (painel, curl) ou o
+ * `CRON_SECRET` (job do cron-job.org, que chama por GET a cada 10 min e de quebra mantém o Render Free acordado).
  */
 function authorized(req: Request) {
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
