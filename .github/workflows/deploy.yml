@@ -10,12 +10,20 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Só leitura do repositório: nenhum token do GitHub com escrita chega aos passos.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
 jobs:
   deploy:
+    # Segredos de produção só a partir de master (um workflow_dispatch em outra branch não roda este job)
+    # e dentro do environment "production" (crie-o em Settings → Environments; pode exigir aprovação).
+    if: github.ref == 'refs/heads/master'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
