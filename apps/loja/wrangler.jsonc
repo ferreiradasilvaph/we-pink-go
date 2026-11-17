@@ -6,6 +6,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pinkgo",
   "main": "worker.ts",
+  // Sem URL pública em workers.dev: a loja só responde pelo domínio próprio (Custom Domain) quando ele existir.
+  "workers_dev": false,
   "compatibility_date": "2026-08-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
