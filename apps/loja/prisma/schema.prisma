@@ -1,10 +1,13 @@
 // Prisma schema — loja PinkGo
-// Banco: Postgres no Neon (produção, serviço no Render) e em Docker local (dev: pinkgo_dev, porta 5433).
-// DATABASE_URL vem do .env (dev) ou das variáveis do serviço no Render.
+// Banco: Postgres no Neon (produção) e em Docker local (dev: pinkgo_dev, porta 5433).
+// DATABASE_URL vem do .env (dev), de .dev.vars (preview local do Worker) ou de um secret do Worker (produção).
 
+// Driver adapters (pg via @prisma/adapter-pg, ver src/lib/prisma.ts): é o que permite rodar em Cloudflare
+// Workers. Sem `output`: o OpenNext aplica um patch no cliente gerado em node_modules/.prisma/client para o
+// engine WASM ser carregado como módulo no workerd (https://opennext.js.org/cloudflare/howtos/db).
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native"] // gerado na própria máquina/imagem que roda (o Render builda no Linux)
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {

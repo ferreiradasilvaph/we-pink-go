@@ -11,11 +11,12 @@
   "scripts": {
     "dev": "npm run dev -w apps/loja",
     "build": "npm run build -w apps/loja",
-    "start": "npm run start -w apps/loja",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "images:manifest": "npm run images:manifest -w packages/shared",
-    "images:process": "npm run images:process -w packages/shared --"
+    "images:process": "npm run images:process -w packages/shared --",
+    "cf:preview": "npm run cf:preview -w apps/loja",
+    "cf:deploy": "npm run cf:deploy -w apps/loja"
   }
 }

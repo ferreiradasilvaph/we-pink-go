@@ -7,6 +7,9 @@ const ADMIN_HEADERS = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@pinkgo/shared"],
+  // Cloudflare Workers (OpenNext): o cliente do Prisma fica fora do bundle do Next para o OpenNext
+  // aplicar o patch do engine WASM. https://opennext.js.org/cloudflare/howtos/db
+  serverExternalPackages: ["@prisma/client", ".prisma/client"],
   // Admin e pedido: nunca indexar nem vazar a URL (que carrega o token de acesso) pelo Referer.
   async headers() {
     return [

@@ -1,0 +1,27 @@
+// Worker do Cloudflare que roda a app inteira (Next.js via OpenNext). Plano Free.
+// Build: `npm run cf:build` gera .open-next/ (worker.js + assets). Deploy: `npm run cf:deploy`.
+// Segredos (DATABASE_URL, ADMIN_TOKEN, CRON_SECRET, DOTFY_*, POSTSALE_*): `npx wrangler secret put NOME`.
+// Local: copie .dev.vars.example para .dev.vars.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pinkgo",
+  "main": "worker.ts",
+  "compatibility_date": "2026-08-23",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://pinkgo.operza.com.br",
+    "NEXT_PUBLIC_STORE_NAME": "PinkGo",
+    "FREE_SHIPPING_THRESHOLD_CENTS": "19900",
+    "DEFAULT_SHIPPING_CENTS": "1990",
+    "DOTFY_MODE": "sandbox",
+    "DOTFY_SIGNATURE_HEADER": "x-dotfy-signature"
+  },
+  // Reenvio do pós-venda (substitui o cron externo): a cada 10 min o Worker chama a própria rota.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+}

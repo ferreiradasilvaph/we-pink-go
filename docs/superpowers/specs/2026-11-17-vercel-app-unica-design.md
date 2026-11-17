@@ -104,3 +104,21 @@ integralmente; muda só a casca de hospedagem:
   com `Bearer CRON_SECRET`, a cada 10 min). A rota já aceita `CRON_SECRET` além de `ADMIN_TOKEN`.
 - Domínio: subdomínio na GoDaddy (registro A `pinkgo` → `216.24.57.1`, feito pelo usuário em 17/11) e
   cadastro do mesmo nome em Custom Domains do serviço.
+
+## Adendo 2 (2026-11-17, mais tarde): Cloudflare Workers em vez do Render
+
+O Render passou a exigir cartão de crédito para criar qualquer serviço, mesmo no Free; o usuário não tem cartão
+nem orçamento. Opções sem cartão e sem mensalidade apresentadas: Cloudflare Workers (OpenNext) e Vercel Hobby
+(viola os termos). Escolhido **Cloudflare Workers + Neon** (aprovado em chat).
+
+- `@opennextjs/cloudflare` 1.20.17 (suporta Next ≥ 16.4.5); `wrangler.jsonc` com `nodejs_compat`,
+  Static Assets e `static-assets-incremental-cache` (sem R2/KV/D1: só há SSG e force-dynamic).
+- Prisma 6.19 com `driverAdapters` + `@prisma/adapter-pg` (driver `pg` por TCP); cliente sem `output`
+  e `serverExternalPackages` para o OpenNext aplicar o patch do engine WASM (o workerd rejeita
+  `WebAssembly.Module(bytes)`: "Wasm code generation disallowed by embedder"). Cliente por requisição no
+  workerd (`react.cache` + `maxUses: 1`), singleton no Node; `prisma` continua um objeto importável (Proxy).
+- `worker.ts` customizado: fetch do OpenNext + `scheduled` que chama `/api/postsale/retry` com `CRON_SECRET`.
+- Deploy pelo GitHub Actions (`deploy.yml`): checagens → `prisma migrate deploy` → `opennextjs-cloudflare deploy`.
+- Medições locais: bundle 9,3 MiB (2,4 MiB gzip); todas as rotas 200 no workerd, Prisma OK via Docker.
+- Domínio: `operza.com.br` está nos nameservers da GoDaddy; Custom Domain do Worker exige a zona no
+  Cloudflare. Decisão pendente do usuário: mover o DNS para o Cloudflare ou usar `workers.dev`.

@@ -10,6 +10,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Estrutura do repositório (monorepo, app única desde 2026-11-17)
 
-- `apps/loja`: a app Next.js inteira (catálogo estático no build + checkout, pedido, admin, APIs, webhooks) com Prisma; roda no Render (plano Free, `render.yaml`) com Postgres no Neon. Porta local 3002 (3000/3001/3100 são de outros serviços da máquina).
+- `apps/loja`: a app Next.js inteira (catálogo estático no build + checkout, pedido, admin, APIs, webhooks) com Prisma; roda em Cloudflare Workers via OpenNext (`wrangler.jsonc`, `worker.ts`, `open-next.config.ts`) com Postgres no Neon; `npm run cf:preview` testa no workerd local. Porta local 3002 (3000/3001/3100 são de outros serviços da máquina).
 - `packages/shared`: catálogo, carrinho, componentes, estilos e scripts de imagem compartilhados.
 - Comandos na raiz: `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`. Detalhes em `docs/DEPLOY.md`.

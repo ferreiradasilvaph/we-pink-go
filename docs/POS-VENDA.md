@@ -99,7 +99,7 @@ No n8n, para ter o corpo bruto, marque **"Raw Body"** nas opções do nó Webhoo
 - **Um disparo por pedido**: webhooks repetidos da Dotfy para o mesmo pedido não geram novo envio.
 - Uma falha no pós-venda **nunca** impede a confirmação do pagamento nem a baixa de estoque.
 - Reenvio manual: botão **Reenviar pendentes** (todos os `PENDING`/`FAILED`) ou **Reenviar** em uma linha específica (funciona até para `DEAD`). O reenvio usa a URL e o segredo atuais do ambiente, então corrigir a configuração e reenviar resolve a maioria dos casos.
-- Reenvio automático: um job no cron-job.org chama `GET /api/postsale/retry` a cada 10 min com `Authorization: Bearer $CRON_SECRET` (variável gerada pelo Render); a mesma chamada mantém o serviço Free acordado. Qualquer outro cron (n8n etc.) também funciona:
+- Reenvio automático: o Cron Trigger do próprio Worker (`apps/loja/wrangler.jsonc`, a cada 10 min) chama `GET /api/postsale/retry` com `Authorization: Bearer $CRON_SECRET` (secret do Worker). Qualquer outro cron (n8n etc.) também funciona:
 
   ```bash
   curl -X POST https://pinkgo.operza.com.br/api/postsale/retry \

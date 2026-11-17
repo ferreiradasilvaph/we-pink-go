@@ -2,15 +2,15 @@
 
 Loja online inspirada na WePink: perfumaria, body splash, bath & body, body cream e hair.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres no Neon) · Zustand · Zod · checkout Dotfy · Render**.
+Stack: **Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 (Postgres no Neon) · Zustand · Zod · checkout Dotfy · Cloudflare Workers (OpenNext)**.
 
 ## Estrutura (monorepo, npm workspaces)
 
 ```
 apps/loja/         a app inteira: catálogo (estático no build), carrinho, checkout, pedido, admin, APIs,
-                   webhooks, pós-venda, Prisma, fotos em public/images → Render (Free)
+                   webhooks, pós-venda, Prisma, fotos em public/images → Cloudflare Workers (OpenNext)
 packages/shared/   catálogo (dados + manifesto de fotos), carrinho, componentes e tema; scripts de imagem
-docs/DEPLOY.md     dev local, publicação no Render, variáveis, subdomínio na GoDaddy
+docs/DEPLOY.md     dev local, publicação no Cloudflare, segredos, domínio
 docs/DOTFY.md      integração com o checkout Dotfy (sandbox hoje; como ligar a conta real)
 docs/POS-VENDA.md  webhook order.paid para n8n/Make/Zapier
 ```
@@ -27,7 +27,7 @@ npm run dev                                # http://localhost:3002
 
 Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem conta Dotfy o checkout roda em **modo sandbox**.
 
-Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Igual à produção (workerd local): `npm run cf:preview` em http://localhost:8788.
 
 ## Fluxo de compra
 
@@ -43,4 +43,4 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
 ## Produção
 
-Um Web Service no Render (plano Free, `render.yaml`), Postgres no Neon, subdomínio da GoDaddy apontado por DNS, cron-job.org como keep-alive e reenvio do pós-venda. Passo a passo em `docs/DEPLOY.md`.
+Um Worker do Cloudflare (plano Free, via OpenNext) com Postgres no Neon (Free), deploy pelo GitHub Actions a cada push em `master`, cron do pós-venda no próprio Worker. Passo a passo em `docs/DEPLOY.md`.

@@ -1,0 +1,8 @@
+# Variáveis do Worker para `npm run cf:preview` (workerd local). Copie para .dev.vars (ignorado pelo git).
+# Banco: o mesmo Docker do dev (ver .env.example).
+DATABASE_URL="postgresql://pinkgo:pinkgo@localhost:5433/pinkgo_dev?sslmode=disable"
+ADMIN_TOKEN="troque-me"
+CRON_SECRET=""
+DOTFY_WEBHOOK_SECRET="troque-me"
+POSTSALE_WEBHOOK_URL=""
+POSTSALE_WEBHOOK_SECRET=""

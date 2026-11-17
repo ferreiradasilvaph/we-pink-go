@@ -1,20 +1,25 @@
-# Publicação: app única no Render (Free) + banco no Neon + subdomínio na GoDaddy
+# Publicação: app única em Cloudflare Workers (Free) + banco no Neon (Free)
 
-Desenho e decisões: `docs/superpowers/specs/2026-11-17-vercel-app-unica-design.md` (a junção das apps) e o adendo
-no fim dele (troca da Vercel pelo Render Free, por custo).
+Desenho e decisões: `docs/superpowers/specs/2026-11-17-vercel-app-unica-design.md` (a junção das apps) e os adendos
+no fim dele (Vercel → Render → **Cloudflare Workers**, por custo: sem cartão e sem mensalidade).
 
 ## Arquitetura em produção
 
 | Peça | Onde | O quê |
 |---|---|---|
-| **App** (`apps/loja`) | Render Web Service, plano Free (`render.yaml`) | tudo: catálogo (estático, gerado no build), carrinho, `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda, fotos (`/images`) |
-| **Banco** | Neon Postgres (plano Free) | migrations Prisma em `apps/loja/prisma/migrations/`, aplicadas no fim do build do Render |
-| **Cron** | cron-job.org (gratuito) | `GET /api/postsale/retry` a cada 10 min com `Authorization: Bearer <CRON_SECRET>`: reenvia pós-venda pendente **e** mantém o serviço acordado |
-| **DNS** | GoDaddy | registro `A` do subdomínio apontando para `216.24.57.1` (IP fixo do Render); o domínio também é cadastrado no Render para o certificado |
+| **App** (`apps/loja`) | Cloudflare Worker `pinkgo` (OpenNext) | tudo: catálogo (HTML estático servido pelos Static Assets), carrinho, `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda, fotos (`/images`) |
+| **Banco** | Neon Postgres (plano Free, projeto `my-first-project`, São Paulo) | Prisma com driver `pg` (driver adapters); migrations em `apps/loja/prisma/migrations/`, aplicadas pelo GitHub Actions antes do deploy |
+| **Cron** | Cron Trigger do próprio Worker (`wrangler.jsonc` → `triggers.crons`) | a cada 10 min chama `GET /api/postsale/retry` com `Bearer CRON_SECRET` (reenvio do pós-venda) |
+| **Deploy** | GitHub Actions (`.github/workflows/deploy.yml`) | a cada push em `master`: checagens → `prisma migrate deploy` → `opennextjs-cloudflare deploy` |
+| **DNS** | ver "Domínio" abaixo | `pinkgo.operza.com.br` |
 
-O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog`: as páginas de catálogo são geradas no build a partir dele e o banco recebe o mesmo conteúdo via migration SQL gerada. Estoque e preço **reais** são conferidos no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
+O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog`: as páginas de catálogo são geradas no build e viram arquivos estáticos; o banco recebe o mesmo conteúdo via migration SQL gerada. Estoque e preço **reais** são conferidos no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
 
-> **Render Free.** O serviço dorme após 15 min sem acesso e leva ~30 s para acordar; por isso o cron a cada 10 min. A cota é de 750 h/mês por conta, e um serviço ligado o mês inteiro usa no máximo 744 h. O plano aceita uso comercial.
+> **Plano Free do Workers.** 100 mil requisições/dia, 10 ms de CPU por requisição, sem cartão. Páginas estáticas e fotos saem dos Static Assets e não gastam CPU; checkout, pedido, admin e APIs gastam pouco. O limite de tamanho (64 MiB descomprimido) está longe: o Worker tem ~9 MiB.
+
+## Como funciona o build
+
+`npm run cf:build` (em `apps/loja`) roda `next build` e depois o OpenNext, que gera `.open-next/worker.js` + `.open-next/assets`. O Worker publicado é `apps/loja/worker.ts`, que reaproveita o handler do OpenNext e acrescenta o `scheduled` do cron. Prisma: `prisma-client-js` com `driverAdapters`, sem `output`, e `serverExternalPackages` no `next.config.ts`, porque o OpenNext aplica um patch no cliente gerado para carregar o engine WASM como módulo (o workerd proíbe compilar WASM em tempo de execução). Em `src/lib/prisma.ts`, no workerd cada requisição cria seu cliente (`maxUses: 1`); no Node (dev) há um singleton.
 
 ## Desenvolvimento local
 
@@ -23,24 +28,53 @@ docker run -d --name pinkgo-pg -e POSTGRES_USER=pinkgo -e POSTGRES_PASSWORD=pink
 cp apps/loja/.env.example apps/loja/.env   # DATABASE_URL já aponta para o Docker acima
 npm install
 npm run db:migrate:deploy -w apps/loja      # tabelas + catálogo
-npm run dev                                 # http://localhost:3002
+npm run dev                                 # Next em http://localhost:3002 (rápido, com HMR)
 ```
 
-Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem conta Dotfy o checkout roda em **modo sandbox**.
+Para testar **como no Cloudflare** (workerd local, mesmo bundle da produção):
+
+```bash
+cp apps/loja/.dev.vars.example apps/loja/.dev.vars
+npm run cf:preview                          # http://localhost:8788
+```
+
+Admin em `/admin` com o `ADMIN_TOKEN` do `.env`/`.dev.vars`. Sem conta Dotfy o checkout roda em **modo sandbox**.
 Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
-## Primeiro deploy
+## Primeiro deploy (manual, pelo CLI)
 
-1. **Neon**: no painel (console.neon.tech), copie a connection string **pooled** do banco (`...-pooler...neon.tech/neondb?sslmode=require`). Se a conta da época anterior ainda existir, o banco e os dados já estão lá.
-2. **Render**: Dashboard → **New → Blueprint**, conecte o repositório GitHub `ferreiradasilvaph/we-pink-go` (branch `master`). O Render lê `render.yaml` e cria o serviço `pinkgo`. Na tela de variáveis, preencha `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL` (`https://pinkgo.operza.com.br`) e `DOTFY_MODE=sandbox`. `ADMIN_TOKEN`, `CRON_SECRET` e `DOTFY_WEBHOOK_SECRET` são gerados pelo Render (veja em Environment).
-3. O build roda `npm ci`, `next build` e `prisma migrate deploy`. Acompanhe em **Logs**; o serviço fica em `https://pinkgo.onrender.com` (ou `pinkgo-xxxx.onrender.com`).
-4. Smoke nesse endereço: home com fotos, produto → adicionar → `/checkout` com carrinho, pagamento sandbox até `/pedido/[id]`, `/admin/login`.
-5. **Domínio**: no serviço, **Settings → Custom Domains → Add**, digite `pinkgo.operza.com.br`. Como o DNS já aponta para `216.24.57.1`, o Render valida e emite o certificado em minutos.
-6. **Cron**: em cron-job.org crie um job `GET https://pinkgo.operza.com.br/api/postsale/retry`, a cada 10 min, com o header `Authorization: Bearer <CRON_SECRET>` (valor em Environment no Render). Sem o header a rota responde 200 com uma dica e não reenvia nada, mas o ping ainda acorda o serviço.
+1. `npx wrangler login` dentro de `apps/loja` (abre o navegador; conta Cloudflare do dono da loja).
+2. Segredos do Worker (cada comando pede o valor no terminal; nada fica no repositório):
+   ```bash
+   cd apps/loja
+   npx wrangler secret put DATABASE_URL          # connection string do Neon (pooled, sslmode=require)
+   npx wrangler secret put ADMIN_TOKEN           # ex.: openssl rand -hex 24
+   npx wrangler secret put CRON_SECRET           # ex.: openssl rand -hex 32
+   npx wrangler secret put DOTFY_WEBHOOK_SECRET  # ex.: openssl rand -hex 32
+   # opcionais: POSTSALE_WEBHOOK_URL, POSTSALE_WEBHOOK_SECRET, DOTFY_API_KEY etc.
+   ```
+   Variáveis públicas (`NEXT_PUBLIC_*`, fretes, `DOTFY_MODE`) já estão em `wrangler.jsonc` e `.env.production`.
+3. `npm run cf:deploy` (na raiz ou em `apps/loja`). O Worker sobe em `https://pinkgo.<sua-conta>.workers.dev`.
+4. Smoke nesse endereço: home com fotos, produto → adicionar → `/checkout`, pagamento sandbox até `/pedido/[id]`, `/admin/login`.
 
-## Subdomínio na GoDaddy
+## Deploy automático (GitHub Actions)
 
-Já feito em 2026-11-17: registro **A**, nome `pinkgo`, valor `216.24.57.1`, TTL 1/2 hora. (Para subdomínios o Render também aceita `CNAME` → `pinkgo.onrender.com`; os dois funcionam.) Nada na raiz do domínio precisa mudar.
+`.github/workflows/deploy.yml` roda a cada push em `master`. Cadastre em **Settings → Secrets and variables → Actions** do repositório:
+
+| Secret | Valor |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | token criado em dash.cloudflare.com → My Profile → API Tokens, modelo **Edit Cloudflare Workers** |
+| `CLOUDFLARE_ACCOUNT_ID` | id da conta (Workers & Pages → visão geral, coluna da direita) |
+| `DATABASE_URL` | mesma string do Neon; usada só para `prisma migrate deploy` |
+
+Os segredos do Worker (passo 2 acima) são definidos uma vez pelo `wrangler secret put` e sobrevivem aos deploys.
+
+## Domínio `pinkgo.operza.com.br`
+
+O Workers só liga um domínio próprio (**Custom Domain**) quando a zona DNS está no Cloudflare. Hoje `operza.com.br` usa os nameservers da GoDaddy, então há duas opções:
+
+1. **Mover o DNS de `operza.com.br` para o Cloudflare (recomendado, gratuito).** Em dash.cloudflare.com → Add a site → `operza.com.br` → plano Free. O Cloudflare importa os registros existentes; confira a lista e troque na GoDaddy os nameservers pelos dois que o Cloudflare indicar. Depois, no Worker: **Settings → Domains & Routes → Add → Custom Domain** → `pinkgo.operza.com.br`. O registro A `pinkgo → 216.24.57.1` feito para o Render deve ser **apagado** (o Cloudflare cria o registro certo sozinho). Certificado automático.
+2. **Ficar no `workers.dev`** (`https://pinkgo.<sua-conta>.workers.dev`) enquanto o item 1 não é feito. Nesse caso ajuste `NEXT_PUBLIC_SITE_URL` em `wrangler.jsonc` e `.env.production` para esse endereço e faça novo deploy.
 
 ## Alterar o catálogo (produtos, preços, fotos)
 
@@ -48,7 +82,7 @@ Já feito em 2026-11-17: registro **A**, nome `pinkgo`, valor `216.24.57.1`, TTL
 2. Se mexeu em fotos: `npm run images:process` (tira a moldura, enquadra em 4:5, metadados neutros; lê `images-originais/`) e depois `npm run images:manifest` (regenera `packages/shared/catalog/images.json`).
 3. Gere a migration do catálogo: `cd apps/loja && npx tsx scripts/generate-seed-sql.ts atualiza_catalogo`.
 4. Teste local: `npm run db:migrate:deploy -w apps/loja` e `npm run dev`.
-5. Publique: `git push` em `master`; um único deploy aplica a migration e gera as páginas novas.
+5. Publique: `git push` em `master`; o workflow aplica a migration e publica o Worker novo.
 
 Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert por slug, ids `prod_<slug>`/`cat_<slug>`) e desativa produtos removidos.
 
@@ -62,34 +96,31 @@ Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert
    ```
 3. Salve em `apps/loja/prisma/migrations/<AAAAMMDDHHMMSS>_<descricao>/migration.sql`, aplique no dev e publique.
 
-## Variáveis de ambiente (serviço `pinkgo` no Render)
+## Variáveis e segredos do Worker
 
-| Nome | Uso |
-|---|---|
-| `DATABASE_URL` | connection string **pooled** do Neon; definida no painel |
-| `NEXT_PUBLIC_SITE_URL` | `https://pinkgo.operza.com.br` (links do cliente, sucesso/cancelamento e webhook do checkout, `metadataBase`). Entra no build |
-| `NEXT_PUBLIC_STORE_NAME` | `PinkGo` |
-| `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS` | regras de frete |
-| `ADMIN_TOKEN` | senha do painel `/admin` e do reenvio manual do pós-venda (gerado pelo Render) |
-| `CRON_SECRET` | Bearer do job do cron-job.org em `/api/postsale/retry` (gerado pelo Render) |
-| `DOTFY_MODE` | `sandbox` até a conta Dotfy existir, depois `live` |
-| `DOTFY_WEBHOOK_SECRET`, `DOTFY_SIGNATURE_HEADER` | assinatura dos webhooks |
-| `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | só em modo live (ver `docs/DOTFY.md`) |
-| `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | pós-venda (ver `docs/POS-VENDA.md`). Vazio = desligado |
+| Nome | Onde | Uso |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_STORE_NAME` | `.env.production` (build) e `wrangler.jsonc` (runtime) | links do cliente, sucesso/cancelamento e webhook do checkout, `metadataBase`, cron |
+| `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS`, `DOTFY_MODE`, `DOTFY_SIGNATURE_HEADER` | `wrangler.jsonc` | fretes; `sandbox` até a conta Dotfy existir |
+| `DATABASE_URL` | secret | connection string **pooled** do Neon |
+| `ADMIN_TOKEN` | secret | senha do painel `/admin` e do reenvio manual do pós-venda |
+| `CRON_SECRET` | secret | Bearer que o cron do Worker envia a `/api/postsale/retry` |
+| `DOTFY_WEBHOOK_SECRET` | secret | assinatura dos webhooks |
+| `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | secret | só em modo live (ver `docs/DOTFY.md`) |
+| `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | secret | pós-venda (ver `docs/POS-VENDA.md`). Vazio = desligado |
 
-`NEXT_PUBLIC_*` entram no build: mude e faça novo deploy (**Manual Deploy → Clear build cache & deploy**).
+`NEXT_PUBLIC_*` entram no build: mude `.env.production` e `wrangler.jsonc` juntos e faça novo deploy.
 
 ## Logs e operação
 
-- **Logs** do serviço no painel do Render (build e runtime). Deploy automático a cada push em `master`.
-- Rollback: **Events → Rollback** para um deploy anterior.
-- cron-job.org mostra o histórico de execuções do job (status HTTP de cada chamada).
+- `npx wrangler tail` (em `apps/loja`) mostra requisições, erros e o log do cron em tempo real; o painel do Worker tem **Logs** e **Metrics** (Observability ligada).
+- Rollback: painel do Worker → **Deployments → Rollback**.
+- Cron: painel do Worker → **Settings → Triggers** lista as execuções.
 
 ## Checklist antes de divulgar
 
-- [ ] Subdomínio válido no Render (cadeado verde), `https://` abrindo sem aviso.
-- [ ] `NEXT_PUBLIC_SITE_URL` com o subdomínio final e deploy refeito depois disso.
-- [ ] Job do cron-job.org ativo e respondendo 200.
+- [ ] `https://pinkgo.operza.com.br` abrindo com cadeado (zona no Cloudflare + Custom Domain), ou `workers.dev` com `NEXT_PUBLIC_SITE_URL` ajustado.
+- [ ] Segredos do Worker definidos; `wrangler tail` sem erros de Prisma.
 - [ ] Compra de teste em sandbox até `/pedido/[id]` pago; pós-venda entregue (ou desligado de propósito).
 - [ ] `/admin` só com o token; `/admin` e `/pedido` com `X-Robots-Tag: noindex`.
 - [ ] Webhook da Dotfy (quando a conta existir) apontando para `https://pinkgo.operza.com.br/api/webhooks/dotfy`.

@@ -1,7 +1,8 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { IMAGES, categories, products } from "@pinkgo/shared/catalog";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 /** Fotos de /public/images/<folder>, do manifesto gerado em packages/shared (images.json). */
 function galleryFor(folder: string): string[] {
