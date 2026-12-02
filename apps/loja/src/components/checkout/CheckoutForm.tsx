@@ -5,20 +5,27 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { startCheckoutAction, type CheckoutActionState } from "@/app/actions/checkout";
 import { useCart, cartSubtotal } from "@pinkgo/shared/ui/store/cart";
-import { formatBRL, formatInstallments, FREE_SHIPPING_THRESHOLD_CENTS } from "@pinkgo/shared/ui/lib/money";
+import { formatBRL, formatInstallments } from "@pinkgo/shared/ui/lib/money";
+import { useAvailability } from "@/components/availability/useAvailability";
 import { BR_STATES } from "@/lib/validation";
 import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage";
 
 const initial: CheckoutActionState = {};
 
-export function CheckoutForm({ mode }: { mode: "sandbox" | "live" }) {
+export type ShippingConfig = { baseCents: number; freeThresholdCents: number };
+
+export function CheckoutForm({ mode, shipping: cfg }: { mode: "sandbox" | "live"; shipping: ShippingConfig }) {
   const [state, action, pending] = useActionState(startCheckoutAction, initial);
-  const { items, hydrated } = useCart();
+  const { items: cartItems, hydrated } = useCart();
+  // Preço real do banco (o mesmo que o servidor cobra), por cima do que o carrinho guardou.
+  const av = useAvailability(cartItems.map((i) => i.slug));
+  const items = cartItems.map((i) => (av?.[i.slug] ? { ...i, priceCents: av[i.slug].priceCents } : i));
   const [cepLoading, setCepLoading] = useState(false);
   const [address, setAddress] = useState({ street: "", district: "", city: "", state: "" });
 
   const subtotal = cartSubtotal(items);
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : 1990;
+  // Mesma regra do servidor (getShippingCents), com os valores vindos da configuração real.
+  const shipping = cfg.freeThresholdCents > 0 && subtotal >= cfg.freeThresholdCents ? 0 : cfg.baseCents;
   const total = subtotal + shipping;
   const v = state.values ?? {};
 
