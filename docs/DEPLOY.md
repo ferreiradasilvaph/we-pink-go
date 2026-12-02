@@ -7,11 +7,11 @@ no fim dele (Vercel → Render → **Cloudflare Workers**, por custo: sem cartã
 
 | Peça | Onde | O quê |
 |---|---|---|
-| **App** (`apps/loja`) | Cloudflare Worker `pinkgo` (OpenNext) | tudo: catálogo (HTML estático servido pelos Static Assets), carrinho, `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda, fotos (`/images`) |
+| **App** (`apps/loja`) | Cloudflare Worker `loja` (OpenNext) | tudo: catálogo (HTML estático servido pelos Static Assets), carrinho, `/checkout`, `/pedido`, `/admin`, `/api/*`, webhooks da Dotfy, pós-venda, fotos (`/images`) |
 | **Banco** | Neon Postgres (plano Free, projeto `my-first-project`, São Paulo) | Prisma com driver `pg` (driver adapters); migrations em `apps/loja/prisma/migrations/`, aplicadas pelo GitHub Actions antes do deploy |
 | **Cron** | Cron Trigger do próprio Worker (`wrangler.jsonc` → `triggers.crons`) | a cada 10 min chama `GET /api/postsale/retry` com `Bearer CRON_SECRET` (reenvio do pós-venda) |
 | **Deploy** | GitHub Actions (`.github/workflows/deploy.yml`) | a cada push em `master`: checagens → `prisma migrate deploy` → `opennextjs-cloudflare deploy` |
-| **DNS** | ver "Domínio" abaixo | `pinkgo.operza.com.br` |
+| **Endereço** | ver "Endereço público" abaixo | `https://loja.pinkgo.workers.dev` |
 
 O catálogo (nomes, preços, fotos) vive em `packages/shared/catalog`: as páginas de catálogo são geradas no build e viram arquivos estáticos; o banco recebe o mesmo conteúdo via migration SQL gerada. Estoque e preço **reais** são conferidos no navegador em `GET /api/catalogo/disponibilidade`, e o checkout sempre recalcula tudo pelo banco.
 
@@ -54,7 +54,7 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
    # opcionais: POSTSALE_WEBHOOK_URL, POSTSALE_WEBHOOK_SECRET, DOTFY_API_KEY etc.
    ```
    Variáveis públicas (`NEXT_PUBLIC_*`, fretes, `DOTFY_MODE`) já estão em `wrangler.jsonc` e `.env.production`.
-3. `npm run cf:deploy` (na raiz ou em `apps/loja`). O Worker sobe em `https://pinkgo.pedro-senac.workers.dev`.
+3. `npm run cf:deploy` (na raiz ou em `apps/loja`). O Worker sobe em `https://loja.pinkgo.workers.dev`.
 4. Smoke nesse endereço: home com fotos, produto → adicionar → `/checkout`, pagamento sandbox até `/pedido/[id]`, `/admin/login`.
 
 ## Deploy automático (GitHub Actions)
@@ -69,12 +69,16 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
 Os segredos do Worker (passo 2 acima) são definidos uma vez pelo `wrangler secret put` e sobrevivem aos deploys.
 
-## Domínio `pinkgo.operza.com.br`
+## Endereço público: `https://loja.pinkgo.workers.dev`
 
-O Workers só liga um domínio próprio (**Custom Domain**) quando a zona DNS está no Cloudflare. Hoje `operza.com.br` usa os nameservers da GoDaddy, então há duas opções:
+O endereço em `workers.dev` é sempre `<nome do Worker>.<subdomínio da conta>.workers.dev`:
 
-1. **Mover o DNS de `operza.com.br` para o Cloudflare (recomendado, gratuito).** Em dash.cloudflare.com → Add a site → `operza.com.br` → plano Free. O Cloudflare importa os registros existentes; confira a lista e troque na GoDaddy os nameservers pelos dois que o Cloudflare indicar. Depois, no Worker: **Settings → Domains & Routes → Add → Custom Domain** → `pinkgo.operza.com.br`. O registro A `pinkgo → 216.24.57.1` feito para o Render deve ser **apagado** (o Cloudflare cria o registro certo sozinho). Certificado automático.
-2. **Ficar no `workers.dev`** (`https://pinkgo.pedro-senac.workers.dev`) enquanto o item 1 não é feito. Nesse caso ajuste `NEXT_PUBLIC_SITE_URL` em `wrangler.jsonc` e `.env.production` para esse endereço e faça novo deploy.
+- **Nome do Worker:** `loja` (`name` em `wrangler.jsonc`, com `workers_dev: true`).
+- **Subdomínio da conta:** `pinkgo`, definido uma vez em dash.cloudflare.com → Workers & Pages → visão geral → **Subdomain → Change**. Vale para todos os Workers da conta.
+
+`NEXT_PUBLIC_SITE_URL` precisa ser o mesmo endereço em `wrangler.jsonc` e `.env.production`.
+
+**Domínio próprio (opcional, depois).** O Workers só liga um Custom Domain quando a zona DNS está no Cloudflare. Para usar `pinkgo.operza.com.br`: adicionar `operza.com.br` no Cloudflare (plano Free), trocar os nameservers na GoDaddy, apagar o registro A antigo `pinkgo → 216.24.57.1` e, no Worker, **Settings → Domains & Routes → Add → Custom Domain**. Depois, trocar `NEXT_PUBLIC_SITE_URL` e a URL do webhook na Dotfy.
 
 ## Alterar o catálogo (produtos, preços, fotos)
 
@@ -101,12 +105,12 @@ Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert
 | Nome | Onde | Uso |
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_STORE_NAME` | `.env.production` (build) e `wrangler.jsonc` (runtime) | links do cliente, sucesso/cancelamento e webhook do checkout, `metadataBase`, cron |
-| `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS`, `DOTFY_MODE`, `DOTFY_SIGNATURE_HEADER` | `wrangler.jsonc` | fretes; `sandbox` até a conta Dotfy existir |
+| `FREE_SHIPPING_THRESHOLD_CENTS`, `DEFAULT_SHIPPING_CENTS`, `DOTFY_MODE`, `DOTFY_API_URL`, `DOTFY_CHECKOUT_PATH`, `DOTFY_SIGNATURE_HEADER` | `wrangler.jsonc` | fretes; Dotfy em `live` (cai no sandbox sem `DOTFY_API_KEY`) |
 | `DATABASE_URL` | secret | connection string **pooled** do Neon |
 | `ADMIN_TOKEN` | secret | senha do painel `/admin` e do reenvio manual do pós-venda |
 | `CRON_SECRET` | secret | Bearer que o cron do Worker envia a `/api/postsale/retry` |
-| `DOTFY_WEBHOOK_SECRET` | secret | assinatura dos webhooks |
-| `DOTFY_API_URL`, `DOTFY_API_KEY`, `DOTFY_CHECKOUT_PATH`, `DOTFY_CHECKOUT_LINK` | secret | só em modo live (ver `docs/DOTFY.md`) |
+| `DOTFY_WEBHOOK_SECRET` | secret | `whsec_...` do endpoint de webhook cadastrado na Dotfy |
+| `DOTFY_API_KEY` | secret | chave da API da Dotfy; sem ela não há cobrança real (ver `docs/DOTFY.md`) |
 | `POSTSALE_WEBHOOK_URL`, `POSTSALE_WEBHOOK_SECRET` | secret | pós-venda (ver `docs/POS-VENDA.md`). Vazio = desligado |
 
 `NEXT_PUBLIC_*` entram no build: mude `.env.production` e `wrangler.jsonc` juntos e faça novo deploy.
@@ -119,8 +123,8 @@ Nunca edite uma migration já aplicada: crie outra. O SQL é idempotente (upsert
 
 ## Checklist antes de divulgar
 
-- [ ] `https://pinkgo.operza.com.br` abrindo com cadeado (zona no Cloudflare + Custom Domain), ou `workers.dev` com `NEXT_PUBLIC_SITE_URL` ajustado.
+- [ ] `https://loja.pinkgo.workers.dev` abrindo (subdomínio da conta = `pinkgo`).
 - [ ] Segredos do Worker definidos; `wrangler tail` sem erros de Prisma.
 - [ ] Compra de teste em sandbox até `/pedido/[id]` pago; pós-venda entregue (ou desligado de propósito).
 - [ ] `/admin` só com o token; `/admin` e `/pedido` com `X-Robots-Tag: noindex`.
-- [ ] Webhook da Dotfy (quando a conta existir) apontando para `https://pinkgo.operza.com.br/api/webhooks/dotfy`.
+- [ ] Secret `DOTFY_API_KEY` definido e webhook da Dotfy apontando para `https://loja.pinkgo.workers.dev/api/webhooks/dotfy`.

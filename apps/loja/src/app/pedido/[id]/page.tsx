@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, XCircle, RotateCcw } from "lucide-react";
-import { getOrderForCustomer, ORDER_STATUS_LABEL } from "@/lib/orders";
+import { getOrderForCustomer, ORDER_STATUS_LABEL, reconcileOrderPayment } from "@/lib/orders";
 import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage";
 import { OrderStatusWatcher, ClearCartOnPaid } from "@/components/checkout/OrderStatusWatcher";
+import { PixPayment } from "@/components/checkout/PixPayment";
 import type { PaymentStatus } from "@/lib/dotfy";
 
 export const dynamic = "force-dynamic";
@@ -48,12 +49,15 @@ const STATUS_UI: Record<PaymentStatus, { icon: React.ReactNode; tone: string; te
 export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
   const [{ id }, sp] = await Promise.all([props.params, props.searchParams]);
   const token = Array.isArray(sp.t) ? sp.t[0] : sp.t;
-  const order = await getOrderForCustomer(id, token);
+  let order = await getOrderForCustomer(id, token);
   if (!order) notFound();
+  // Rede de segurança do webhook: confere a cobrança na Dotfy enquanto aguarda pagamento.
+  if (await reconcileOrderPayment(order)) order = (await getOrderForCustomer(id, token)) ?? order;
 
   const status = order.status as PaymentStatus;
   const ui = STATUS_UI[status] ?? STATUS_UI.PENDING;
   const lastPayment = order.payments[0];
+  const pix = status === "AWAITING_PAYMENT" ? pixData(lastPayment) : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10 space-y-8">
@@ -66,13 +70,15 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
           <p className="text-sm font-semibold opacity-80">Pedido {order.number}</p>
           <h1 className="font-display font-extrabold text-3xl sm:text-4xl leading-tight">{ORDER_STATUS_LABEL[status]}</h1>
           <p className="mt-2 max-w-lg leading-relaxed">{ui.text}</p>
-          {(status === "AWAITING_PAYMENT" || status === "FAILED" || status === "PENDING") && order.checkoutUrl && (
+          {!pix && (status === "AWAITING_PAYMENT" || status === "FAILED" || status === "PENDING") && order.checkoutUrl && (
             <a href={order.checkoutUrl} className="mt-4 inline-flex h-11 px-6 items-center rounded-full bg-ink text-white font-bold hover:bg-pink-deep">
               {status === "FAILED" ? "Tentar pagar novamente" : "Ir para o pagamento"}
             </a>
           )}
         </div>
       </div>
+
+      {pix && <PixPayment brCode={pix.brCode} qrImage={pix.qrImage} />}
 
       <div className="grid gap-6 md:grid-cols-[1fr_320px]">
         <section className="bg-white rounded-blob p-6">
@@ -136,6 +142,21 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
       </Link>
     </div>
   );
+}
+
+/** Copia-e-cola e imagem do QR guardados no pagamento PIX (resposta de criação ou webhook). */
+function pixData(payment?: { pixQrCode: string | null; rawPayload: string | null } | null) {
+  if (!payment?.pixQrCode) return null;
+  let qrImage: string | null = null;
+  try {
+    const raw = JSON.parse(payment.rawPayload ?? "{}") as Record<string, unknown>;
+    const data = (raw.data ?? raw) as Record<string, unknown>;
+    const candidate = data.qrCodeImage ?? data.qrCodeUrl;
+    if (typeof candidate === "string" && /^(https:\/\/|data:image\/)/.test(candidate)) qrImage = candidate;
+  } catch {
+    qrImage = null;
+  }
+  return { brCode: payment.pixQrCode, qrImage };
 }
 
 function methodLabel(m?: string | null) {

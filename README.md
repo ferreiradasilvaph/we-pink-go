@@ -11,7 +11,7 @@ apps/loja/         a app inteira: catálogo (estático no build), carrinho, chec
                    webhooks, pós-venda, Prisma, fotos em public/images → Cloudflare Workers (OpenNext)
 packages/shared/   catálogo (dados + manifesto de fotos), carrinho, componentes e tema; scripts de imagem
 docs/DEPLOY.md     dev local, publicação no Cloudflare, segredos, domínio
-docs/DOTFY.md      integração com o checkout Dotfy (sandbox hoje; como ligar a conta real)
+docs/DOTFY.md      pagamento PIX pela Dotfy (API, webhook, sandbox)
 docs/POS-VENDA.md  webhook order.paid para n8n/Make/Zapier
 ```
 
@@ -25,7 +25,7 @@ npm run db:migrate:deploy -w apps/loja     # tabelas + catálogo
 npm run dev                                # http://localhost:3002
 ```
 
-Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem conta Dotfy o checkout roda em **modo sandbox**.
+Admin em `/admin` com o `ADMIN_TOKEN` do `.env`. Sem `DOTFY_API_KEY` o checkout roda em **modo sandbox**.
 
 Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Igual à produção (workerd local): `npm run cf:preview` em http://localhost:8788.
 
@@ -33,7 +33,7 @@ Checagens: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Igu
 
 1. Adicionar ao carrinho abre o drawer com **Continuar comprando** e **Finalizar compra** (carrinho em localStorage).
 2. `/checkout` valida dados (CPF, CEP com ViaCEP), cria o cliente e o pedido no banco.
-3. Redireciona para o checkout Dotfy (sandbox enquanto não houver conta).
+3. Cria a cobrança PIX na Dotfy e mostra o QR Code na página do pedido (sandbox sem chave de API).
 4. Webhook confirma o pagamento → `Payment` gravado → pedido `PAID` → estoque baixado → pós-venda disparado.
 5. `/pedido/[id]` mostra o status; `/pedido/consultar` lista pedidos por e-mail.
 

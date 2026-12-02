@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
-import { verifySignature } from "@/lib/dotfy";
+import { getSignatureHeader, verifySignature } from "@/lib/dotfy";
 import { processWebhookEvent } from "@/lib/orders";
 
 /**
  * Webhook da Dotfy.
  * Cadastre em: {NEXT_PUBLIC_SITE_URL}/api/webhooks/dotfy
- * A assinatura HMAC-SHA256 do corpo bruto deve vir no header DOTFY_SIGNATURE_HEADER.
+ * A assinatura chega em X-Webhook-Signature (t=<epoch_ms>,v1=<hmac>); ver src/lib/dotfy.ts.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
-  const headerName = process.env.DOTFY_SIGNATURE_HEADER ?? "x-dotfy-signature";
-  const signature = req.headers.get(headerName);
+  const signature = req.headers.get(getSignatureHeader());
   const signatureValid = verifySignature(raw, signature);
 
   let payload: Record<string, unknown>;
@@ -23,6 +22,11 @@ export async function POST(req: Request) {
   const result = await processWebhookEvent(payload, signatureValid);
 
   if (!result.ok) {
+    // Evento que não é desta loja (outra cobrança da conta, saque, disputa): responde 2xx
+    // para a Dotfy não ficar reenviando.
+    if ("ignored" in result && result.ignored) {
+      return NextResponse.json({ received: true, ignored: true });
+    }
     const status = result.error === "Assinatura inválida" ? 401 : 422;
     return NextResponse.json({ received: true, ...result }, { status });
   }

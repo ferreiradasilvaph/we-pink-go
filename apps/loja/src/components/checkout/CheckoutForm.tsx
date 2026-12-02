@@ -187,7 +187,9 @@ export function CheckoutForm({ mode }: { mode: "sandbox" | "live" }) {
           {pending ? "Criando seu pedido..." : "Ir para o pagamento"}
         </button>
         <p className="text-xs text-ink-soft text-center">
-          Pix, cartão em até 6x sem juros ou boleto, no checkout seguro da Dotfy.
+          {mode === "live"
+            ? "Pagamento por Pix, processado com segurança pela Dotfy. O QR Code aparece na próxima tela."
+            : "Pix, cartão em até 6x sem juros ou boleto, no checkout seguro da Dotfy."}
           {mode === "sandbox" && (
             <span className="block mt-1 text-pink-deep font-semibold">Ambiente de testes: nenhuma cobrança real.</span>
           )}

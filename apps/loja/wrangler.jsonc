@@ -4,10 +4,11 @@
 // Local: copie .dev.vars.example para .dev.vars.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pinkgo",
+  // Endereço público: https://loja.pinkgo.workers.dev = <name>.<subdomínio da conta>.workers.dev.
+  // O subdomínio da conta ("pinkgo") é definido no painel: Workers & Pages → Subdomain.
+  "name": "loja",
   "main": "worker.ts",
-  // Sem URL pública em workers.dev: a loja só responde pelo domínio próprio (Custom Domain) quando ele existir.
-  "workers_dev": false,
+  "workers_dev": true,
   "compatibility_date": "2026-08-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -15,12 +16,15 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "NEXT_PUBLIC_SITE_URL": "https://pinkgo.operza.com.br",
+    "NEXT_PUBLIC_SITE_URL": "https://loja.pinkgo.workers.dev",
     "NEXT_PUBLIC_STORE_NAME": "PinkGo",
     "FREE_SHIPPING_THRESHOLD_CENTS": "19900",
     "DEFAULT_SHIPPING_CENTS": "1990",
-    "DOTFY_MODE": "sandbox",
-    "DOTFY_SIGNATURE_HEADER": "x-dotfy-signature"
+    // "live" só vale com o secret DOTFY_API_KEY definido; sem ele a loja cai no sandbox.
+    "DOTFY_MODE": "live",
+    "DOTFY_API_URL": "https://app.dotfy.com.br",
+    "DOTFY_CHECKOUT_PATH": "/api/charges",
+    "DOTFY_SIGNATURE_HEADER": "x-webhook-signature"
   },
   // Reenvio do pós-venda (substitui o cron externo): a cada 10 min o Worker chama a própria rota.
   "triggers": { "crons": ["*/10 * * * *"] },

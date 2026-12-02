@@ -3,8 +3,11 @@ import { prisma } from "./prisma";
 import { getShippingCents } from "@pinkgo/shared/ui/lib/money";
 import {
   createDotfyCheckout,
+  fetchDotfyCharge,
   fromDotfyWebhook,
+  getDotfyMode,
   getSiteUrl,
+  isChargeEvent,
   type NormalizedWebhookEvent,
   type PaymentStatus,
 } from "./dotfy";
@@ -135,7 +138,82 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
     },
   });
 
+  // PIX pela API: o QR é mostrado na própria página do pedido, que acompanha o pagamento.
+  if (checkout.pix) {
+    await prisma.payment.create({
+      data: {
+        orderId: order.id,
+        externalId: checkout.checkoutId,
+        status: "AWAITING_PAYMENT",
+        method: "pix",
+        amountCents: order.totalCents,
+        pixQrCode: checkout.pix.brCode,
+        rawPayload: JSON.stringify(checkout.pix.raw),
+      },
+    });
+    return { order: updated, checkoutUrl: `/pedido/${order.id}?t=${order.accessToken}` };
+  }
+
   return { order: updated, checkoutUrl: checkout.checkoutUrl };
+}
+
+const lastReconcile = new Map<string, number>();
+const RECONCILE_INTERVAL_MS = 8000;
+
+/**
+ * Rede de segurança do webhook: consulta a cobrança na Dotfy e, se o status mudou,
+ * aplica pelo mesmo caminho do webhook. Chamada pela página do pedido enquanto ele
+ * aguarda pagamento. Devolve true quando o pedido foi atualizado.
+ */
+export async function reconcileOrderPayment(order: {
+  id: string;
+  status: string;
+  checkoutMode: string | null;
+  checkoutId: string | null;
+}) {
+  if (getDotfyMode() !== "live" || order.checkoutMode !== "live" || !order.checkoutId) return false;
+  if (order.status !== "AWAITING_PAYMENT" || !process.env.DOTFY_API_KEY) return false;
+
+  const now = Date.now();
+  if (now - (lastReconcile.get(order.id) ?? 0) < RECONCILE_INTERVAL_MS) return false;
+  lastReconcile.set(order.id, now);
+  if (lastReconcile.size > 500) lastReconcile.clear();
+
+  const charge = await fetchDotfyCharge(order.checkoutId);
+  if (!charge) return false;
+
+  if (charge.status === "AWAITING_PAYMENT") {
+    // Cobrança que nasceu em fila: guarda o copia-e-cola assim que ele existir.
+    if (charge.brCode) {
+      await prisma.payment.updateMany({
+        where: { externalId: order.checkoutId, pixQrCode: null },
+        data: { pixQrCode: charge.brCode },
+      });
+    }
+    return false;
+  }
+
+  const eventName =
+    charge.status === "PAID" ? "EVENT:CHARGE_PAID" : charge.status === "CANCELED" ? "EVENT:CHARGE_EXPIRED" : "";
+  if (!eventName) return false;
+
+  const result = await processWebhookEvent(
+    {
+      event: eventName,
+      timestamp: new Date().toISOString(),
+      source: "consulta", // gerado pela loja a partir de GET /api/charges/detail, não pela Dotfy
+      data: {
+        id: order.checkoutId,
+        status: charge.status === "PAID" ? "PAID" : "EXPIRED",
+        amount: charge.amountCents,
+        paymentMethod: "PIX",
+        paidAt: charge.paidAt ?? null,
+        netAmount: charge.feeCents != null ? charge.amountCents - charge.feeCents : undefined,
+      },
+    },
+    true,
+  );
+  return result.ok;
 }
 
 /** Pedido visível ao cliente: exige o token secreto da URL (/pedido/[id]?t=...). */
@@ -178,13 +256,34 @@ export async function processWebhookEvent(
 
   try {
     if (!signatureValid) throw new Error("Assinatura inválida");
+    if (!isChargeEvent(rawPayload)) {
+      await prisma.webhookEvent.update({ where: { id: log.id }, data: { processedAt: new Date() } });
+      return { ok: false as const, error: "Evento ignorado", ignored: true as const };
+    }
     if (!event.externalId) throw new Error("Evento sem id de transação");
 
     // Localiza o pedido pelo metadata.orderId ou pelo checkoutId.
     const order =
       (event.orderId && (await prisma.order.findUnique({ where: { id: event.orderId } }))) ||
       (await prisma.order.findFirst({ where: { checkoutId: event.externalId } }));
-    if (!order) throw new Error(`Pedido não encontrado para a transação ${event.externalId}`);
+    if (!order) {
+      // A conta Dotfy pode ter cobranças de outros sistemas: evento alheio não é erro.
+      const message = `Pedido não encontrado para a transação ${event.externalId}`;
+      await prisma.webhookEvent.update({ where: { id: log.id }, data: { error: message } });
+      return { ok: false as const, error: message, ignored: true as const };
+    }
+
+    // A Dotfy não tem evento de estorno: cobrança paga que é estornada chega como
+    // EVENT:CHARGE_EXPIRED. Só vale se o evento for posterior ao pagamento.
+    if (
+      event.eventType === "EVENT:CHARGE_EXPIRED" &&
+      order.status === "PAID" &&
+      order.paidAt &&
+      event.occurredAt &&
+      event.occurredAt > order.paidAt
+    ) {
+      event.status = "REFUNDED";
+    }
 
     const paidAt = event.status === "PAID" ? (event.paidAt ?? new Date()) : null;
 
@@ -226,15 +325,20 @@ export async function processWebhookEvent(
     const nextStatus: PaymentStatus =
       order.status === "PAID" && event.status !== "REFUNDED" ? "PAID" : event.status;
 
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: nextStatus,
-        paidAt: nextStatus === "PAID" ? (order.paidAt ?? paidAt ?? new Date()) : order.paidAt,
-      },
-    });
+    // A passagem para PAID é atômica: webhook, reenvio e consulta podem chegar juntos,
+    // e só quem de fato muda o status baixa estoque e dispara o pós-venda.
+    let firstPaid = false;
+    if (nextStatus === "PAID") {
+      const claimed = await prisma.order.updateMany({
+        where: { id: order.id, status: { not: "PAID" } },
+        data: { status: "PAID", paidAt: order.paidAt ?? paidAt ?? new Date() },
+      });
+      firstPaid = claimed.count === 1;
+    } else {
+      await prisma.order.update({ where: { id: order.id }, data: { status: nextStatus } });
+    }
 
-    if (nextStatus === "PAID" && order.status !== "PAID") {
+    if (firstPaid) {
       // Baixa de estoque na primeira confirmação.
       const items = await prisma.orderItem.findMany({ where: { orderId: order.id } });
       await Promise.all(

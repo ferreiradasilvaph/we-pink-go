@@ -4,5 +4,7 @@ DATABASE_URL="postgresql://pinkgo:pinkgo@localhost:5433/pinkgo_dev?sslmode=disab
 ADMIN_TOKEN="troque-me"
 CRON_SECRET=""
 DOTFY_WEBHOOK_SECRET="troque-me"
+# Vazio = sandbox. Com a chave, o preview cria cobranças PIX REAIS (ver docs/DOTFY.md).
+DOTFY_API_KEY=""
 POSTSALE_WEBHOOK_URL=""
 POSTSALE_WEBHOOK_SECRET=""
