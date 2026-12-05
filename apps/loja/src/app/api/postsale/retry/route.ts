@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/admin-auth";
 import { retryFailedWebhooks } from "@/lib/postsale-dispatch";
+import { retryPendingEmails } from "@/lib/email/dispatch";
+
+/** Reenvia o que ficou pendente: webhooks de saída (pós-venda, Purchase da Meta) e e-mails (Brevo). */
+async function retryAll() {
+  const webhooks = await retryFailedWebhooks();
+  const emails = await retryPendingEmails();
+  return { ...webhooks, emails };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +29,12 @@ function authorized(req: Request) {
 
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-  return NextResponse.json(await retryFailedWebhooks());
+  return NextResponse.json(await retryAll());
 }
 
 export async function GET(req: Request) {
   if (!authorized(req)) {
     return NextResponse.json({ ok: true, hint: "Authorization: Bearer ADMIN_TOKEN (ou CRON_SECRET) para reenviar." });
   }
-  return NextResponse.json(await retryFailedWebhooks());
+  return NextResponse.json(await retryAll());
 }

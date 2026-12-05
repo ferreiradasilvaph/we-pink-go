@@ -7,6 +7,7 @@ import { ADMIN_COOKIE, adminCookieValue, isAdminAuthenticated, safeEqual } from 
 import { attemptDelivery, retryFailedWebhooks, sendTestWebhook } from "@/lib/postsale-dispatch";
 import { updateCustomer } from "@/lib/customers-db";
 import { CUSTOMER_STATUSES, type CustomerStatus } from "@/lib/customers";
+import { resendEmail, saveOrderTracking, sendTestEmail } from "@/lib/email/dispatch";
 
 export async function adminLoginAction(formData: FormData) {
   const expected = process.env.ADMIN_TOKEN ?? "";
@@ -74,6 +75,48 @@ export async function postsaleResendAction(formData: FormData) {
   if (!id) backWithMessage("Registro inválido.");
   const out = await attemptDelivery(id);
   backWithMessage(out.ok ? "Reenviado com sucesso." : `Reenvio falhou: ${out.error}`);
+}
+
+// ---------------------------------------------------------------------------
+// E-mails transacionais (Brevo) e rastreio da entrega
+// ---------------------------------------------------------------------------
+
+function backToOrder(orderId: string, msg: string): never {
+  redirect(`/admin/pedidos/${orderId}?msg=${encodeURIComponent(msg)}`);
+}
+
+/** Salva URL de rastreio, transportadora e código. O primeiro rastreio disponível avisa o cliente. */
+export async function saveTrackingAction(formData: FormData) {
+  await requireAdmin();
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!orderId) redirect("/admin/pedidos");
+  const result = await saveOrderTracking(orderId, {
+    url: String(formData.get("trackingUrl") ?? ""),
+    carrier: String(formData.get("trackingCarrier") ?? ""),
+    code: String(formData.get("trackingCode") ?? ""),
+    dispatched: formData.get("trackingDispatched") === "on",
+  });
+  backToOrder(orderId, result.message);
+}
+
+export async function emailResendAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const orderId = String(formData.get("orderId") ?? "");
+  const out = id ? await resendEmail(id) : { result: "skipped" as const, reason: "registro inválido" };
+  const msg =
+    out.result === "sent" ? "E-mail enviado." : out.result === "failed" ? `Envio falhou: ${out.error}` : `Não enviado: ${out.reason}.`;
+  if (orderId) backToOrder(orderId, msg);
+  redirect(`/admin/pedidos?email=${encodeURIComponent(msg)}#emails`);
+}
+
+/** Envio de teste (pedido fictício) para um endereço escolhido pelo administrador. */
+export async function emailTestAction(formData: FormData) {
+  await requireAdmin();
+  const to = String(formData.get("to") ?? "").trim();
+  const type = formData.get("type") === "tracking_available" ? "tracking_available" : "order_confirmation";
+  const msg = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ? (await sendTestEmail(to, type)).message : "Informe um e-mail de destino válido.";
+  redirect(`/admin/pedidos?email=${encodeURIComponent(msg)}#emails`);
 }
 
 // ---------------------------------------------------------------------------

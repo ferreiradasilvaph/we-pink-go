@@ -8,6 +8,8 @@ import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage"
 import { OrderStatusWatcher, ClearCartOnPaid } from "@/components/checkout/OrderStatusWatcher";
 import { PixPayment } from "@/components/checkout/PixPayment";
 import type { PaymentStatus } from "@/lib/dotfy";
+import { isTrackingReady } from "@/lib/email/tracking";
+import { DeliveryTracker } from "@/components/checkout/DeliveryTracker";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +81,20 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
       </div>
 
       {pix && <PixPayment brCode={pix.brCode} qrImage={pix.qrImage} />}
+
+      {status !== "CANCELED" && status !== "REFUNDED" && status !== "FAILED" && (
+        <DeliveryTracker
+          deliveryCode={order.deliveryCode}
+          createdAt={order.createdAt}
+          paidAt={status === "PAID" ? order.paidAt : null}
+          dispatchedAt={isTrackingReady(order) ? (order.dispatchedAt ?? order.updatedAt) : null}
+          city={order.city}
+          state={order.state}
+          trackingUrl={isTrackingReady(order) ? order.trackingUrl : null}
+          trackingCarrier={order.trackingCarrier}
+          trackingCode={order.trackingCode}
+        />
+      )}
 
       <div className="grid gap-6 md:grid-cols-[1fr_320px]">
         <section className="bg-white rounded-blob p-6">

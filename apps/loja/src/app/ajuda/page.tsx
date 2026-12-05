@@ -6,7 +6,7 @@ const SECTIONS = [
   {
     id: "entrega",
     title: "Prazos de entrega",
-    text: "Pedidos pagos até as 14h são postados no mesmo dia útil. O prazo varia de 2 a 10 dias úteis conforme a região, e o código de rastreio chega por e-mail e WhatsApp.",
+    text: "Pedidos pagos até as 14h são postados no mesmo dia útil. O prazo varia de 2 a 10 dias úteis conforme a região. O código de entrega do seu pedido vai no e-mail de confirmação, e avisamos por e-mail assim que o pedido é enviado.",
   },
   {
     id: "trocas",

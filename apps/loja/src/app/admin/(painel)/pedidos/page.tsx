@@ -12,6 +12,10 @@ import {
 } from "@/app/actions/admin";
 import { getPostsaleConfig, type OutboundStatus } from "@/lib/postsale";
 import { OUTBOUND_STATUS_LABEL } from "@/lib/postsale-dispatch";
+import { getMetaCapiConfig } from "@/lib/meta-capi";
+import { emailResendAction, emailTestAction } from "@/app/actions/admin";
+import { getEmailProvider } from "@/lib/email/provider";
+import { EMAIL_STATUS_LABEL, EMAIL_TYPE_LABEL } from "@/lib/email/labels";
 
 export const metadata: Metadata = { title: "Admin · Pedidos e pagamentos" };
 
@@ -35,14 +39,18 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
   await requireAdminPage();
   const sp = await props.searchParams;
 
-  const [orders, payments, webhooks, outbound, totals] = await Promise.all([
+  const [orders, payments, webhooks, outbound, totals, emails] = await Promise.all([
     prisma.order.findMany({ orderBy: { createdAt: "desc" }, include: { items: true, payments: true }, take: 100 }),
     prisma.payment.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { order: true } }),
     prisma.webhookEvent.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.outboundWebhook.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { order: true } }),
     prisma.order.aggregate({ where: { status: "PAID" }, _sum: { totalCents: true }, _count: true }),
+    prisma.emailDelivery.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { order: true } }),
   ]);
+  const emailProvider = getEmailProvider();
+  const emailMessage = typeof sp.email === "string" ? sp.email : null;
   const postsale = getPostsaleConfig();
+  const metaCapi = Boolean(getMetaCapiConfig());
   const postsaleMessage = typeof sp.postsale === "string" ? sp.postsale : null;
 
   return (
@@ -61,7 +69,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
           <table className="w-full text-sm">
             <thead className="text-left text-ink-soft">
               <tr className="[&>th]:px-4 [&>th]:py-3 border-b border-pink-soft">
-                <th>Número</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th>Modo</th><th>Criado</th>
+                <th>Número</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th>Modo</th><th>Criado</th><th>Entrega</th>
               </tr>
             </thead>
             <tbody>
@@ -74,10 +82,11 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
                   <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONE[o.status]}`}>{ORDER_STATUS_LABEL[o.status as PaymentStatus]}</span></td>
                   <td className="text-xs">{o.checkoutMode}</td>
                   <td className="text-xs text-ink-soft">{o.createdAt.toLocaleString("pt-BR")}</td>
+                  <td><Link href={`/admin/pedidos/${o.id}`} className="text-xs font-bold text-pink-deep hover:underline whitespace-nowrap">{o.trackingDispatched ? "Enviado" : "Marcar envio"}</Link></td>
                 </tr>
               ))}
               {orders.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-ink-soft">Nenhum pedido ainda.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-ink-soft">Nenhum pedido ainda.</td></tr>
               )}
             </tbody>
           </table>
@@ -159,7 +168,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
               <button disabled={!postsale} className="h-10 px-4 rounded-full border-2 border-ink text-sm font-bold hover:bg-blush disabled:opacity-40">Enviar teste</button>
             </form>
             <form action={postsaleRetryAction}>
-              <button disabled={!postsale} className="h-10 px-4 rounded-full bg-pink text-white text-sm font-bold hover:bg-pink-deep disabled:opacity-40">Reenviar pendentes</button>
+              <button disabled={!postsale && !metaCapi} className="h-10 px-4 rounded-full bg-pink text-white text-sm font-bold hover:bg-pink-deep disabled:opacity-40">Reenviar pendentes</button>
             </form>
           </div>
         </div>
@@ -170,7 +179,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
           <table className="w-full text-sm">
             <thead className="text-left text-ink-soft">
               <tr className="[&>th]:px-4 [&>th]:py-3 border-b border-pink-soft">
-                <th>Pedido</th><th>Status</th><th>Tentativas</th><th>Resposta</th><th>Erro</th><th>Enviado em</th><th>Criado</th><th></th>
+                <th>Pedido</th><th>Evento</th><th>Status</th><th>Tentativas</th><th>Resposta</th><th>Erro</th><th>Enviado em</th><th>Criado</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -183,6 +192,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
                       <span className="text-ink-soft">teste</span>
                     )}
                   </td>
+                  <td className="font-mono text-xs">{w.event}</td>
                   <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${OUTBOUND_TONE[w.status]}`}>{OUTBOUND_STATUS_LABEL[w.status as OutboundStatus] ?? w.status}</span></td>
                   <td>{w.attempts}</td>
                   <td className="font-mono text-xs">{w.responseStatus ?? "—"}</td>
@@ -192,13 +202,73 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/pedidos">
                   <td>
                     <form action={postsaleResendAction}>
                       <input type="hidden" name="id" value={w.id} />
-                      <button disabled={!postsale} className="h-8 px-3 rounded-full border border-ink text-xs font-bold hover:bg-blush disabled:opacity-40">Reenviar</button>
+                      <button disabled={w.event === "meta.purchase" ? !metaCapi : !postsale} className="h-8 px-3 rounded-full border border-ink text-xs font-bold hover:bg-blush disabled:opacity-40">Reenviar</button>
                     </form>
                   </td>
                 </tr>
               ))}
               {outbound.length === 0 && (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-ink-soft">Nenhum disparo ainda.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-ink-soft">Nenhum disparo ainda.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="emails" className="space-y-3 scroll-mt-24">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-2xl">E-mails ao cliente</h2>
+            <p className="text-sm text-ink-soft">
+              {emailProvider?.name === "brevo" ? (
+                <>Enviando pela Brevo: confirmação do pedido e aviso de envio.</>
+              ) : emailProvider ? (
+                <>Provedor simulado: nenhum e-mail real é enviado neste ambiente.</>
+              ) : (
+                <>Desativado: defina <code className="font-mono text-xs">BREVO_API_KEY</code> e <code className="font-mono text-xs">BREVO_SENDER_EMAIL</code> nas variáveis de ambiente.</>
+              )}
+            </p>
+          </div>
+          <form action={emailTestAction} className="flex flex-wrap items-center gap-2">
+            <input name="to" type="email" required placeholder="seu-email@exemplo.com" aria-label="E-mail de destino do teste" className="h-10 w-56 rounded-full border border-pink-soft bg-white px-4 text-sm" />
+            <select name="type" aria-label="Modelo do teste" className="h-10 rounded-full border border-pink-soft bg-white px-3 text-sm">
+              <option value="order_confirmation">Confirmação do pedido</option>
+              <option value="tracking_available">Pedido enviado</option>
+            </select>
+            <button disabled={!emailProvider} className="h-10 px-4 rounded-full border-2 border-ink text-sm font-bold hover:bg-blush disabled:opacity-40">Enviar teste</button>
+          </form>
+        </div>
+        {emailMessage && (
+          <p role="status" className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold">{emailMessage}</p>
+        )}
+        <div className="overflow-x-auto rounded-3xl bg-white">
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-soft">
+              <tr className="[&>th]:px-4 [&>th]:py-3 border-b border-pink-soft">
+                <th>Pedido</th><th>Mensagem</th><th>Status</th><th>Tentativas</th><th>Erro</th><th>Enviado em</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {emails.map((d) => (
+                <tr key={d.id} className="[&>td]:px-4 [&>td]:py-3 border-b border-pink-soft/60">
+                  <td><Link href={`/admin/pedidos/${d.orderId}`} className="font-bold hover:text-pink-deep">{d.order.number}</Link></td>
+                  <td>{EMAIL_TYPE_LABEL[d.type] ?? d.type}</td>
+                  <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${d.status === "sent" ? "bg-mint" : d.status === "failed" ? "bg-blush text-pink-deep" : "bg-sand"}`}>{EMAIL_STATUS_LABEL[d.status] ?? d.status}</span></td>
+                  <td>{d.attempts}</td>
+                  <td className="text-xs text-pink-deep max-w-64 truncate" title={d.lastError ?? ""}>{d.lastError ?? ""}</td>
+                  <td className="text-xs text-ink-soft">{d.sentAt ? d.sentAt.toLocaleString("pt-BR") : "—"}</td>
+                  <td>
+                    {d.status !== "sent" && (
+                      <form action={emailResendAction}>
+                        <input type="hidden" name="id" value={d.id} />
+                        <button disabled={!emailProvider} className="h-8 px-3 rounded-full border border-ink text-xs font-bold hover:bg-blush disabled:opacity-40">Reenviar</button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {emails.length === 0 && (
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-ink-soft">Nenhum e-mail registrado ainda.</td></tr>
               )}
             </tbody>
           </table>

@@ -10,6 +10,7 @@ import { formatBRL, FREE_SHIPPING_THRESHOLD_CENTS } from "@pinkgo/shared/ui/lib/
 import { parseGallery } from "@pinkgo/shared/ui/lib/types";
 import { LiveProductGrid } from "@/components/availability/LiveProductGrid";
 import { LiveProductPurchase } from "@/components/availability/LiveProductPurchase";
+import { TrackViewContent } from "@/components/tracking/MetaPixel";
 
 export const dynamicParams = false;
 
@@ -37,6 +38,12 @@ export default async function ProductPage(props: PageProps<"/produto/[slug]">) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12">
+      <TrackViewContent
+        id={product.id}
+        name={product.name}
+        category={product.category.name}
+        priceCents={product.priceCents}
+      />
       <nav className="text-sm text-ink-soft mb-6" aria-label="Você está em">
         <Link href="/" className="hover:text-pink-deep">Início</Link>
         <span className="mx-2">/</span>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ShoppingBag, Check } from "lucide-react";
 import { useCart, type CartItem } from "../../store/cart";
+import { trackMeta, centsToValue } from "../../lib/meta-pixel";
 
 type Props = {
   product: Omit<CartItem, "quantity">;
@@ -18,6 +19,15 @@ export function AddToCartButton({ product, quantity = 1, size = "sm", className 
 
   const handle = () => {
     addItem(product, quantity);
+    // AddToCart só depois que o item entrou no carrinho. "Comprar agora" (ProductPurchase) não passa por aqui.
+    trackMeta("AddToCart", {
+      content_ids: [product.productId],
+      content_type: "product",
+      content_name: product.name,
+      contents: [{ id: product.productId, quantity, item_price: centsToValue(product.priceCents) }],
+      value: centsToValue(product.priceCents * quantity),
+      currency: "BRL",
+    });
     setDone(true);
     setTimeout(() => setDone(false), 1200);
   };

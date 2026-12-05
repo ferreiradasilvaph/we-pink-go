@@ -7,6 +7,7 @@ import { CartDrawer } from "@pinkgo/shared/ui/components/cart/CartDrawer";
 import { PromoMarquee } from "@pinkgo/shared/ui/components/layout/PromoMarquee";
 import { getCategories } from "@pinkgo/shared/catalog";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
+import { MetaPixel } from "@/components/tracking/MetaPixel";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -43,6 +44,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${manrope.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
+        <MetaPixel />
         <PromoMarquee />
         <Header categories={categories} storeName={storeName} />
         <main className="flex-1">{children}</main>

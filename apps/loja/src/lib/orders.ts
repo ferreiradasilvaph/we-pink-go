@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
 import { getShippingCents } from "@pinkgo/shared/ui/lib/money";
 import {
@@ -14,6 +14,9 @@ import {
 import type { CheckoutInput } from "./validation";
 import { dispatchOrderPaid } from "./postsale-dispatch";
 import { upsertCustomerFromCheckout } from "./customers-db";
+import { dispatchMetaPurchase } from "./meta-capi-dispatch";
+import type { MetaTrackingData } from "./meta-capi";
+import { queueOrderConfirmation } from "./email/dispatch";
 
 export const ORDER_STATUS_LABEL: Record<PaymentStatus, string> = {
   PENDING: "Pedido criado",
@@ -30,7 +33,16 @@ export function generateOrderNumber() {
   return `PG-${t}${r}`;
 }
 
-export async function createOrderWithCheckout(input: CheckoutInput) {
+/**
+ * Código de entrega do pedido: PG-ENT- + 9 dígitos sorteados (ex.: PG-ENT-482917365), único por pedido.
+ * É emitido pela loja como comprovante de que a entrega será feita; de propósito NÃO imita o formato de
+ * código de rastreio dos Correios, para o cliente não tentar rastreá-lo em outro lugar.
+ */
+export function generateDeliveryCode() {
+  return `PG-ENT-${String(randomInt(0, 1_000_000_000)).padStart(9, "0")}`;
+}
+
+export async function createOrderWithCheckout(input: CheckoutInput, tracking?: MetaTrackingData) {
   const ids = input.items.map((i) => i.productId);
   const products = await prisma.product.findMany({ where: { id: { in: ids }, active: true } });
   if (products.length !== ids.length) {
@@ -66,8 +78,10 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
   const order = await prisma.order.create({
     data: {
       number: generateOrderNumber(),
+      deliveryCode: generateDeliveryCode(),
       status: "PENDING",
       customerId: customer.id,
+      trackingData: tracking && Object.keys(tracking).length ? JSON.stringify(tracking) : null,
       customerName: input.name,
       customerEmail: input.email,
       customerCpf: input.cpf.replace(/\D/g, ""),
@@ -137,6 +151,10 @@ export async function createOrderWithCheckout(input: CheckoutInput) {
       checkoutUrl: checkout.checkoutUrl,
     },
   });
+
+  // E-mail "Recebemos seu pedido": o pedido já está salvo e com a cobrança criada. O envio roda depois
+  // da resposta e nunca lança; se falhar, a compra segue válida e o e-mail fica para reenvio.
+  queueOrderConfirmation(order.id);
 
   // PIX pela API: o QR é mostrado na própria página do pedido, que acompanha o pagamento.
   if (checkout.pix) {
@@ -353,6 +371,14 @@ export async function processWebhookEvent(
       // Pós-venda: avisa a ferramenta externa (n8n, Make...) que o pedido foi pago.
       // Não lança; o resultado fica em OutboundWebhook (ver /admin/pedidos).
       await dispatchOrderPaid(order.id);
+
+      // Meta: Purchase pela API de Conversões. Também não lança; se a Meta falhar, o registro fica na
+      // mesma fila e é reenviado depois, sem mexer no pedido já confirmado.
+      await dispatchMetaPurchase(order.id);
+
+      // E-mail de confirmação: se o primeiro envio ainda não saiu, tenta de novo agora (já como
+      // "Pagamento confirmado"). Se já saiu, não faz nada: um e-mail por pedido + tipo.
+      queueOrderConfirmation(order.id);
     }
 
     await prisma.webhookEvent.update({

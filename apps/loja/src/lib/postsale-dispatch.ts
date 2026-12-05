@@ -8,6 +8,8 @@ import {
   POSTSALE_EVENT_ORDER_PAID,
   type OutboundStatus,
 } from "./postsale";
+import { META_EVENT_PURCHASE, getMetaCapiConfig } from "./meta-capi";
+import { attemptMetaDelivery } from "./meta-capi-dispatch";
 
 // ----------------------------------------------------------------------------
 // Pós-venda: parte que fala com o banco. A lógica pura (payload, assinatura,
@@ -63,6 +65,8 @@ export async function dispatchOrderPaid(orderId: string): Promise<{ skipped: str
 /** Faz UMA tentativa de entrega de um registro existente e grava o resultado. */
 export async function attemptDelivery(id: string): Promise<DeliveryOutcome> {
   const row = await prisma.outboundWebhook.findUniqueOrThrow({ where: { id } });
+  // A fila também guarda o Purchase da Meta (API de Conversões), que tem envio próprio.
+  if (row.event === META_EVENT_PURCHASE) return attemptMetaDelivery(id);
   // A URL/segredo atuais vencem: se o usuário corrigiu a configuração, o reenvio já usa a nova.
   const config = getPostsaleConfig();
   const url = config?.url ?? row.url;
@@ -87,11 +91,21 @@ export async function attemptDelivery(id: string): Promise<DeliveryOutcome> {
   return { id, ok: result.ok, status, error: result.error };
 }
 
-/** Reenvia os que ainda não foram entregues (PENDING/FAILED), do mais antigo para o mais novo. */
+/**
+ * Reenvia os que ainda não foram entregues (PENDING/FAILED), do mais antigo para o mais novo.
+ * Cobre o pós-venda e o Purchase da Meta; cada um só entra se o seu destino estiver configurado.
+ */
 export async function retryFailedWebhooks(limit = 20) {
-  if (!getPostsaleConfig()) return { retried: 0, sent: 0, skipped: "POSTSALE_WEBHOOK_URL não configurada" };
+  const meta = Boolean(getMetaCapiConfig());
+  const postsale = Boolean(getPostsaleConfig());
+  if (!meta && !postsale) {
+    return { retried: 0, sent: 0, skipped: "POSTSALE_WEBHOOK_URL e API de Conversões da Meta não configuradas" };
+  }
   const rows = await prisma.outboundWebhook.findMany({
-    where: { status: { in: ["PENDING", "FAILED"] } },
+    where: {
+      status: { in: ["PENDING", "FAILED"] },
+      ...(meta && postsale ? {} : { event: meta ? META_EVENT_PURCHASE : { not: META_EVENT_PURCHASE } }),
+    },
     orderBy: { createdAt: "asc" },
     take: limit,
   });

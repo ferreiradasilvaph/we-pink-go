@@ -1,0 +1,16 @@
+.git
+.github
+.vscode
+**/node_modules
+**/.next
+**/.open-next
+**/.wrangler
+**/.vercel
+**/*.tsbuildinfo
+images-originais
+docs
+prompts
+# Segredos e configurações locais nunca entram na imagem. O .env.production guarda os valores públicos do
+# deploy no Cloudflare; aqui eles vêm das variáveis de build do Coolify.
+**/.env*
+**/.dev.vars*

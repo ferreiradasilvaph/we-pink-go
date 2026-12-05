@@ -17,6 +17,14 @@ export function OrderStatusWatcher() {
 /** Esvazia o carrinho quando o pedido é confirmado. */
 export function ClearCartOnPaid() {
   const clear = useCart((s) => s.clear);
-  useEffect(() => clear(), [clear]);
+  useEffect(() => {
+    clear();
+    // Compra concluída: o próximo checkout é um novo InitiateCheckout (ver CheckoutForm).
+    try {
+      sessionStorage.removeItem("pinkgo-meta-initiate-checkout");
+    } catch {
+      /* sem sessionStorage */
+    }
+  }, [clear]);
   return null;
 }

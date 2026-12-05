@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { startCheckoutAction, type CheckoutActionState } from "@/app/actions/checkout";
@@ -9,6 +9,9 @@ import { formatBRL, formatInstallments } from "@pinkgo/shared/ui/lib/money";
 import { useAvailability } from "@/components/availability/useAvailability";
 import { BR_STATES } from "@/lib/validation";
 import { ProductImage } from "@pinkgo/shared/ui/components/product/ProductImage";
+import { trackMeta, centsToValue } from "@pinkgo/shared/ui/lib/meta-pixel";
+
+const INITIATE_CHECKOUT_KEY = "pinkgo-meta-initiate-checkout";
 
 const initial: CheckoutActionState = {};
 
@@ -60,6 +63,29 @@ export function CheckoutForm({ mode, shipping: cfg }: { mode: "sandbox" | "live"
       setAddress({ street: v.street ?? "", district: v.district ?? "", city: v.city ?? "", state: v.state ?? "" });
     }
   }
+
+  // InitiateCheckout: uma vez por carrinho, quando o cliente chega ao checkout (pelo carrinho ou por
+  // "Comprar agora"). Recarregar a página ou voltar de um erro de validação não repete o evento; só um
+  // carrinho diferente conta como um novo início de checkout.
+  const cartSignature = cartItems.map((i) => `${i.productId}:${i.quantity}`).sort().join("|");
+  useEffect(() => {
+    if (!hydrated || !cartSignature) return;
+    try {
+      if (sessionStorage.getItem(INITIATE_CHECKOUT_KEY) === cartSignature) return;
+      sessionStorage.setItem(INITIATE_CHECKOUT_KEY, cartSignature);
+    } catch {
+      /* sessionStorage indisponível: segue e envia */
+    }
+    const current = useCart.getState().items;
+    trackMeta("InitiateCheckout", {
+      content_ids: current.map((i) => i.productId),
+      content_type: "product",
+      contents: current.map((i) => ({ id: i.productId, quantity: i.quantity, item_price: centsToValue(i.priceCents) })),
+      num_items: current.reduce((n, i) => n + i.quantity, 0),
+      value: centsToValue(cartSubtotal(current)),
+      currency: "BRL",
+    });
+  }, [hydrated, cartSignature]);
 
   if (!hydrated) return <p className="text-ink-soft">Carregando...</p>;
 

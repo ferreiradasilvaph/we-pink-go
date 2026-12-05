@@ -6,3 +6,5 @@
 .open-next
 cloudflare-env.d.ts
 .wrangler
+# prévias dos e-mails (npm run email:preview)
+previews/

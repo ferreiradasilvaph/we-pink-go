@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json",
     "db:migrate:deploy": "prisma migrate deploy",
     "test": "vitest run",
+    "email:preview": "tsx scripts/email-preview.ts",
     "test:watch": "vitest",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview --port 8788",

@@ -88,9 +88,24 @@ model Order {
   customerId      String?
   customer        Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
+  // Rastreamento Meta: JSON com _fbp/_fbc, IP e user agent do checkout (ver src/lib/meta-capi.ts)
+  trackingData    String?
+
+  // Código de entrega da loja: aleatório e único por pedido, gerado na criação (generateDeliveryCode).
+  // É um comprovante emitido pela PinkGo, não um código de rastreio de transportadora.
+  deliveryCode       String?  @unique
+
+  // Rastreio da entrega, preenchido no painel (/admin/pedidos/[id]). Ver src/lib/email/tracking.ts.
+  trackingUrl        String?
+  trackingCarrier    String?
+  trackingCode       String?
+  trackingDispatched Boolean  @default(false) // admin confirmou que o pedido foi enviado
+  dispatchedAt       DateTime? // quando o admin marcou o envio pela primeira vez
+
   items           OrderItem[]
   payments        Payment[]
   outboundWebhooks OutboundWebhook[]
+  emailDeliveries EmailDelivery[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   paidAt          DateTime?
@@ -203,4 +218,26 @@ model Customer {
   @@index([status])
   @@index([source])
   @@index([createdAt])
+}
+
+// E-mails transacionais (Brevo): UM registro por pedido + tipo de mensagem, o que impede e-mail duplicado.
+// type: order_confirmation | tracking_available · status: pending | sent | failed
+model EmailDelivery {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type          String
+  toEmail       String
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  lastError     String?   // nunca contém a chave da Brevo
+  messageId     String?   // id devolvido pela Brevo
+  lockedAt      DateTime? // envio em andamento (evita duas tentativas simultâneas)
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([orderId, type])
+  @@index([status])
 }
