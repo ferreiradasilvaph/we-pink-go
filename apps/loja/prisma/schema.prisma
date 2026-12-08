@@ -241,3 +241,23 @@ model EmailDelivery {
   @@unique([orderId, type])
   @@index([status])
 }
+
+// Visitas da loja, gravadas pela própria loja (sem depender da Meta). Usa os mesmos eventos do Pixel:
+// PageView | ViewContent | AddToCart | InitiateCheckout. Sem IP, e-mail ou nome: só identificadores
+// aleatórios do navegador (visitorId) e da aba (sessionId). durationMs: tempo visível na página (PageView).
+model SiteEvent {
+  id          String   @id @default(cuid())
+  type        String
+  path        String
+  productId   String?
+  productName String?
+  valueCents  Int?
+  visitorId   String
+  sessionId   String
+  referrer    String?  // origem da visita: utm_source ou domínio de onde o visitante veio
+  durationMs  Int?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+}

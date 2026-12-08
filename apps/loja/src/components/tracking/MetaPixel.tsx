@@ -8,7 +8,7 @@ import { trackMeta, centsToValue } from "@pinkgo/shared/ui/lib/meta-pixel";
  * Rotas sem Pixel: o painel e as páginas cuja URL carrega o token secreto do pedido (?t=...).
  * O Pixel envia a URL da página junto com cada evento, e esse token não deve sair da loja.
  */
-const UNTRACKED = [/^\/admin(\/|$)/, /^\/pedido\/(?!consultar)/, /^\/checkout\/sandbox(\/|$)/];
+export const UNTRACKED = [/^\/admin(\/|$)/, /^\/pedido\/(?!consultar)/, /^\/checkout\/sandbox(\/|$)/];
 
 /** PageView: um por visualização de página, inclusive nas trocas de rota sem recarregar. */
 export function MetaPixel() {

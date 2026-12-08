@@ -7,6 +7,8 @@
  * vira no-op e nenhum script da Meta é carregado.
  */
 
+import { recordSiteEvent } from "./site-analytics";
+
 type Fbq = {
   (...args: unknown[]): void;
   callMethod?: (...args: unknown[]) => void;
@@ -69,6 +71,16 @@ function newEventId() {
 
 /** Envia um evento padrão ao Pixel. Nunca lança: rastreamento não pode quebrar a compra. */
 export function trackMeta(event: MetaStandardEvent, params?: Record<string, unknown>) {
+  // Cópia para o painel da loja (/admin/visitas). O PageView é registrado à parte, com o tempo na página.
+  if (event !== "PageView") {
+    const ids = Array.isArray(params?.content_ids) ? (params.content_ids as unknown[]) : [];
+    recordSiteEvent({
+      t: event,
+      pid: ids.length === 1 ? String(ids[0]) : undefined,
+      pname: typeof params?.content_name === "string" ? params.content_name : undefined,
+      value: typeof params?.value === "number" ? params.value : undefined,
+    });
+  }
   try {
     const fbq = ensurePixel();
     if (!fbq) return;

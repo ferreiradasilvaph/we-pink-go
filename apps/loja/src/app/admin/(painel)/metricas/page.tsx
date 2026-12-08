@@ -147,8 +147,8 @@ export default async function AdminMetricsPage(props: PageProps<"/admin/metricas
       </section>
 
       <p className="text-xs text-ink-soft">
-        Visitas, visualizações de produto e adições ao carrinho não ficam guardadas na loja: esses números estão no
-        Gerenciador de Eventos da Meta. A receita conta o valor total do pedido, na data em que o pagamento foi confirmado.
+        A receita conta o valor total do pedido, na data em que o pagamento foi confirmado. Acessos, tempo na página
+        e produtos mais vistos estão em <Link href="/admin/visitas" className="font-bold text-pink-deep hover:underline">Visitas</Link>.
       </p>
     </div>
   );
