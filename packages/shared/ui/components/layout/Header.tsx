@@ -10,21 +10,21 @@ export function Header({ categories, storeName }: { categories: Category[]; stor
   return (
     <header className="sticky top-0 z-40 bg-rosewater/90 backdrop-blur border-b border-pink-soft">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex items-center gap-4 h-16 sm:h-20">
+        <div className="flex items-center gap-4 h-16 sm:h-20 md:grid md:grid-cols-[1fr_minmax(0,36rem)_1fr]">
           <MobileNav categories={categories} />
 
-          <BrandLink className="flex items-center gap-2 shrink-0" ariaLabel={`${storeName} — início`}>
+          <BrandLink className="flex items-center gap-2 shrink-0 md:justify-self-start" ariaLabel={`${storeName} — início`}>
             <Logo />
           </BrandLink>
 
-          <div className="hidden md:block flex-1 max-w-xl mx-auto">
+          <div className="hidden md:block w-full">
             <SearchForm />
           </div>
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 md:justify-self-end">
             <Link
               href="/pedido/consultar"
-              className="hidden sm:inline-flex items-center px-3 h-10 rounded-full text-sm font-semibold hover:bg-blush"
+              className="hidden sm:inline-flex items-center px-3 h-10 rounded-full text-[15px] font-medium tracking-wide font-nav hover:bg-blush"
             >
               Meus pedidos
             </Link>
@@ -32,21 +32,23 @@ export function Header({ categories, storeName }: { categories: Category[]; stor
           </div>
         </div>
 
-        <nav className="hidden md:flex items-center gap-1 -mx-2 pb-2 overflow-x-auto no-scrollbar" aria-label="Categorias">
+        {/* Centralizado e com quebra de linha: novas categorias entram sozinhas, sem rolagem lateral. */}
+        <nav
+          className="hidden md:flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pb-3 font-nav"
+          aria-label="Categorias"
+        >
           {categories.map((c) => (
             <Link
               key={c.id}
               href={`/categoria/${c.slug}`}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors hover:bg-pink hover:text-white ${
-                c.slug === "kits" ? "bg-gold text-ink" : c.slug === "wehot" ? "bg-ink text-white" : ""
-              }`}
+              className="px-3.5 py-1.5 rounded-full text-[15px] font-medium tracking-wide whitespace-nowrap transition-colors hover:bg-pink hover:text-white"
             >
               {c.name}
             </Link>
           ))}
           <Link
             href="/produtos?sort=desconto"
-            className="ml-auto px-3 py-1.5 rounded-full text-sm font-bold text-pink-deep whitespace-nowrap hover:bg-blush"
+            className="px-3.5 py-1.5 rounded-full text-[15px] font-semibold tracking-wide text-pink-deep whitespace-nowrap hover:bg-blush"
           >
             Maiores descontos
           </Link>

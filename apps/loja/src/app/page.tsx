@@ -1,4 +1,5 @@
 import { Hero } from "@pinkgo/shared/ui/components/home/Hero";
+import { HeroBanner } from "@pinkgo/shared/ui/components/home/HeroBanner";
 import { CategoryTiles } from "@pinkgo/shared/ui/components/home/CategoryTiles";
 import { Benefits } from "@pinkgo/shared/ui/components/home/Benefits";
 import { DuoBanner } from "@pinkgo/shared/ui/components/home/DuoBanner";
@@ -22,9 +23,25 @@ export default function HomePage() {
   const cleanBar = getProductBySlug("clean-bar-one-touch-silk");
   const silkCream = getProductBySlug("body-cream-one-touch-silk");
 
+  // Banner do topo: alterna entre os kits que têm colônia, body splash e body cream da mesma linha no
+  // catálogo. Sem nenhum kit assim, volta o hero antigo.
+  const heroSlides = getProductsByCategory("kits").flatMap((kit) => {
+    const line = kit.slug.replace(/^kit-linha-/, "");
+    const items = [
+      getProductBySlug(`${line}-desodorante-colonia`),
+      getProductBySlug(`body-splash-${line}-desodorante-colonia`),
+      getProductBySlug(`body-cream-${line}-desodorante-hidratante`) ?? getProductBySlug(`body-cream-${line}`),
+    ].filter((p) => p !== null);
+    return line !== kit.slug && items.length === 3 ? [{ kit, items }] : [];
+  });
+
   return (
     <div className="space-y-20 pb-10">
-      <Hero products={allProducts} productCount={allProducts.length} categoryCount={categories.length} />
+      {heroSlides.length > 0 ? (
+        <HeroBanner slides={heroSlides} />
+      ) : (
+        <Hero products={allProducts} productCount={allProducts.length} categoryCount={categories.length} />
+      )}
 
       <CategoryTiles categories={categories} />
 

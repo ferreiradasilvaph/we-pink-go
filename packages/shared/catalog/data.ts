@@ -1,5 +1,17 @@
-// Catálogo da PinkGo — 15 produtos, um por pasta em /public/images/id-<n>/.
+// Catálogo da PinkGo: um produto por pasta em /public/images/id-<n>/. As colônias da Perfumaria
+// cadastradas depois ficam em ./data-perfumaria.ts e entram no fim da lista.
 // Preços em centavos. As fotos de cada produto são lidas da pasta `folder` no seed.
+
+import { perfumariaProducts } from "./data-perfumaria";
+import { bodySplashProducts } from "./data-body-splash";
+import { bathBodyProducts } from "./data-bath-body";
+import { hairProducts } from "./data-hair";
+import { bodyCreamProducts } from "./data-body-cream";
+import { skincareProducts } from "./data-skincare";
+import { makeProducts } from "./data-make";
+import { theCreamProducts } from "./data-the-cream";
+import { kitsProducts } from "./data-kits";
+import { rollOnProducts } from "./data-roll-on";
 
 export type SeedCategory = {
   slug: string;
@@ -68,6 +80,46 @@ export const categories: SeedCategory[] = [
       "My Hair é a linha que salva o dia: shampoo a seco com efeito limpo imediato, cheiro delicioso e zero resíduo branco.",
     sortOrder: 5,
   },
+  {
+    slug: "skincare",
+    name: "Skincare",
+    tagline: "Rotina de pele sem complicação",
+    description:
+      "Limpeza, tratamento, hidratação e proteção solar: tudo o que a pele do rosto precisa, em passos simples para fazer todo dia.",
+    sortOrder: 6,
+  },
+  {
+    slug: "make",
+    name: "Make",
+    tagline: "Cor, brilho e cheirinho bom",
+    description:
+      "Gloss, lip oil, delineador e base para montar a make do dia a dia ou da noite, com fórmulas que cuidam enquanto embelezam.",
+    sortOrder: 7,
+  },
+  {
+    slug: "the-cream",
+    name: "The Cream",
+    tagline: "A loção corporal premium da casa",
+    description:
+      "Hidratação profunda, toque macio e perfume delicado. The Cream é o cuidado corporal para quem quer o melhor para a pele.",
+    sortOrder: 8,
+  },
+  {
+    slug: "kits",
+    name: "Kits",
+    tagline: "A linha completa em um presente só",
+    description:
+      "Kits com os produtos de uma mesma fragrância para usar em camadas e fazer o perfume durar o dia todo. Prontos para presentear.",
+    sortOrder: 9,
+  },
+  {
+    slug: "roll-on",
+    name: "Roll-on",
+    tagline: "Proteção 72h com o perfume que você ama",
+    description:
+      "Desodorantes antitranspirantes MyProtection: 72 horas de proteção, hidratação e a fragrância das linhas mais queridas.",
+    sortOrder: 10,
+  },
 ];
 
 const COLONIA_USO =
@@ -77,7 +129,7 @@ const SPLASH_USO =
 const CREAM_USO =
   "Aplique uma quantidade generosa sobre a pele limpa e seca, massageando em movimentos circulares até absorver. Use diariamente, de preferência após o banho.";
 
-export const products: SeedProduct[] = [
+const baseProducts: SeedProduct[] = [
   // ------------------------------------------------------------------ PERFUMARIA
   {
     slug: "heaven-desodorante-colonia",
@@ -349,3 +401,5 @@ export const products: SeedProduct[] = [
     featured: true,
   },
 ];
+
+export const products: SeedProduct[] = [...baseProducts, ...perfumariaProducts, ...bodySplashProducts, ...bathBodyProducts, ...hairProducts, ...bodyCreamProducts, ...skincareProducts, ...makeProducts, ...theCreamProducts, ...kitsProducts, ...rollOnProducts];

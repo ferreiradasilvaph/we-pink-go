@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Manrope } from "next/font/google";
+import { Bricolage_Grotesque, Manrope, Outfit } from "next/font/google";
 import "./globals.css";
 import { Header } from "@pinkgo/shared/ui/components/layout/Header";
 import { Footer } from "@pinkgo/shared/ui/components/layout/Footer";
@@ -22,6 +22,12 @@ const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
 });
 
+/** Fonte do menu do topo (classe font-nav). */
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME ?? "PinkGo";
 
@@ -42,7 +48,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       data-scroll-behavior="smooth"
-      className={`${bricolage.variable} ${manrope.variable} h-full`}
+      className={`${bricolage.variable} ${manrope.variable} ${outfit.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
         <MetaPixel />

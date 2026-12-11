@@ -28,6 +28,7 @@
 
   --font-display: var(--font-bricolage), "Bricolage Grotesque", "Segoe UI", sans-serif;
   --font-sans: var(--font-manrope), "Manrope", "Segoe UI", sans-serif;
+  --font-nav: var(--font-outfit), "Outfit", var(--font-manrope), "Segoe UI", sans-serif;
 
   --radius-blob: 2.25rem;
   --shadow-pop: 0 18px 40px -18px rgba(216, 0, 111, 0.45);

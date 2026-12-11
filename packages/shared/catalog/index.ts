@@ -2,7 +2,7 @@
 // Catálogo puro (sem banco): fonte da vitrine estática e do seed/migration da loja.
 // Ids determinísticos iguais aos do banco: prod_<slug> / cat_<slug>.
 // ----------------------------------------------------------------------------
-import { categories as seedCategories, products as seedProducts, type SeedCategory, type SeedProduct } from "./data";
+import { categories as seedCategories, products as allSeedProducts, type SeedCategory, type SeedProduct } from "./data";
 import images from "./images.json";
 
 export type { SeedCategory, SeedProduct };
@@ -44,6 +44,17 @@ export type CatalogSort = "relevancia" | "menor-preco" | "maior-preco" | "novida
 
 export const IMAGES: Record<string, string[]> = images;
 
+/**
+ * Produto sem foto na pasta não entra na loja nem no banco: fica só cadastrado em data.ts até as fotos
+ * chegarem e o manifesto (images.json) ser regerado.
+ */
+/** Só para conferência local: NEXT_PUBLIC_CATALOG_PREVIEW=1 mostra também os produtos sem foto, com imagem provisória. */
+const PREVIEW = process.env.NEXT_PUBLIC_CATALOG_PREVIEW === "1";
+const PLACEHOLDER_IMAGE = "/images/sem-foto.webp";
+const seedProducts = PREVIEW ? allSeedProducts : allSeedProducts.filter((p) => (IMAGES[p.folder] ?? []).length > 0);
+/** Produtos cadastrados que ainda aguardam fotos. */
+export const productsAwaitingPhotos = allSeedProducts.filter((p) => (IMAGES[p.folder] ?? []).length === 0);
+
 export function productId(slug: string) {
   return `prod_${slug}`;
 }
@@ -79,8 +90,8 @@ const PRODUCTS: CatalogProduct[] = seedProducts.map((p) => {
     volume: p.volume,
     priceCents: p.priceCents,
     compareAtPriceCents: p.compareAtPriceCents ?? null,
-    image: gallery[0] ?? `/images/${p.folder}/${p.folder}-foto1.webp`,
-    gallery,
+    image: gallery[0] ?? PLACEHOLDER_IMAGE,
+    gallery: gallery.length > 0 ? gallery : [PLACEHOLDER_IMAGE],
     badge: p.badge ?? null,
     gender: p.gender ?? "feminino",
     featured: p.featured ?? false,

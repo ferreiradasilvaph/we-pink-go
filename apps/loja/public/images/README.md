@@ -1,6 +1,9 @@
 # Fotos dos produtos
 
-Cada produto tem uma pasta própria, `id-1` a `id-15`, com todas as fotos dele:
+Cada produto tem uma pasta própria (`id-1`, `id-2`, ...) com todas as fotos dele. As pastas `id-16` a `id-135`
+são das colônias da Perfumaria: a lista de qual produto vai em qual pasta está em `docs/Pastas_Fotos_Perfumaria.md`.
+Produto com a pasta vazia fica fora da loja; depois de salvar as fotos, rode `npm run images:manifest -w packages/shared`
+e gere a migration do catálogo (`npx tsx scripts/generate-seed-sql.ts` em `apps/loja`).
 
 ```
 public/images/id-7/id-7-foto1.webp   <- foto principal (card, hero, carrinho)

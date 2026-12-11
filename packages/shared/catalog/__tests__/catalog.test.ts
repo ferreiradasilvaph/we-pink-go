@@ -8,6 +8,9 @@ import {
   getProductsByCategory,
   getRelatedProducts,
   searchProducts,
+  products,
+  productsAwaitingPhotos,
+  IMAGES,
   productId,
   categoryId,
 } from "../index";
@@ -40,7 +43,18 @@ describe("ids determinísticos", () => {
 describe("listas", () => {
   it("categorias em sortOrder", () => {
     const c = getCategories();
-    expect(c.map((x) => x.slug)).toEqual(["perfumaria", "body-splash", "body-cream", "bath-body", "hair"]);
+    expect(c.map((x) => x.slug)).toEqual([
+      "perfumaria",
+      "body-splash",
+      "body-cream",
+      "bath-body",
+      "hair",
+      "skincare",
+      "make",
+      "the-cream",
+      "kits",
+      "roll-on",
+    ]);
   });
 
   it("featured respeita o limite e só traz destacados", () => {
@@ -56,8 +70,9 @@ describe("listas", () => {
     expect(getProductsByCategory("perfumaria", 1)).toEqual([all[0]]);
   });
 
-  it("todos os ativos têm 15 produtos", () => {
-    expect(getAllActiveProducts()).toHaveLength(15);
+  it("todos os ativos são os produtos com foto", () => {
+    expect(getAllActiveProducts()).toHaveLength(products.length);
+    expect(products.length).toBeGreaterThan(15);
   });
 
   it("relacionados excluem o próprio e ficam na mesma categoria", () => {
@@ -92,5 +107,19 @@ describe("searchProducts", () => {
     const rel = searchProducts({});
     const firstNonFeatured = rel.findIndex((p) => !p.featured);
     expect(rel.slice(0, firstNonFeatured).every((p) => p.featured)).toBe(true);
+  });
+});
+
+describe("produtos aguardando fotos", () => {
+  it("só entra na loja e no seed quem tem foto na pasta", () => {
+    expect(products.every((p) => (IMAGES[p.folder] ?? []).length > 0)).toBe(true);
+    expect(productsAwaitingPhotos.every((p) => getProductBySlug(p.slug) === null)).toBe(true);
+    expect(getAllActiveProducts()).toHaveLength(products.length);
+  });
+
+  it("slugs e pastas não se repetem no cadastro completo", () => {
+    const all = [...products, ...productsAwaitingPhotos];
+    expect(new Set(all.map((p) => p.slug)).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.folder)).size).toBe(all.length);
   });
 });
