@@ -256,6 +256,9 @@ model SiteEvent {
   sessionId   String
   referrer    String?  // origem da visita: utm_source ou domínio de onde o visitante veio
   durationMs  Int?
+  fbclid      Boolean  @default(false) // a página foi aberta por um clique vindo do Facebook/Instagram (?fbclid=)
+  campaign    String?  // utm_campaign da URL de chegada
+  medium      String?  // utm_medium da URL de chegada
   createdAt   DateTime @default(now())
 
   @@index([createdAt])

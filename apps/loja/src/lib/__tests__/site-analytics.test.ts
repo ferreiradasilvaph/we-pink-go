@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatRate, isBot, MAX_DURATION_MS, parseTrackPayload } from "../site-analytics";
+import { formatDuration, formatRate, isBot, isMetaSource, MAX_DURATION_MS, parseTrackPayload } from "../site-analytics";
 
 const VID = "3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab";
 const SID = "9a9a9a9a-bbbb-4ccc-8ddd-abcdefabcdef";
@@ -44,5 +44,30 @@ describe("visitas: validação do que chega em /api/track", () => {
     expect(formatDuration(null)).toBe("–");
     expect(formatRate(1, 8)).toBe("12,5%");
     expect(formatRate(1, 0)).toBe("–");
+  });
+});
+
+describe("visitas: origem em anúncios da Meta", () => {
+  const base = { vid: "visitante-0001", sid: "sessao-00001", path: "/" };
+
+  it("guarda o clique (fbclid) e a campanha só no PageView", () => {
+    const pv = parseTrackPayload(JSON.stringify({ ...base, t: "PageView", fb: 1, camp: "Natal Kits", med: "Paid" }));
+    expect(pv).toMatchObject({ kind: "event", fbclid: true, campaign: "Natal Kits", medium: "paid" });
+    const cart = parseTrackPayload(JSON.stringify({ ...base, t: "AddToCart", fb: 1, camp: "Natal Kits" }));
+    expect(cart).toMatchObject({ kind: "event", fbclid: false, campaign: null, medium: null });
+  });
+
+  it("sem os campos, a visita não é marcada como anúncio", () => {
+    const pv = parseTrackPayload(JSON.stringify({ ...base, t: "PageView" }));
+    expect(pv).toMatchObject({ fbclid: false, campaign: null, medium: null });
+  });
+
+  it("reconhece origens do Facebook e do Instagram", () => {
+    for (const s of ["facebook", "ig", "Instagram", "l.facebook.com", "m.facebook.com", "l.instagram.com", "fb"]) {
+      expect(isMetaSource(s)).toBe(true);
+    }
+    for (const s of ["google", "www.google.com", "notfacebook.org", "tiktok", "", null]) {
+      expect(isMetaSource(s)).toBe(false);
+    }
   });
 });

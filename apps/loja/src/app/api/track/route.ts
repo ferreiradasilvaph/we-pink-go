@@ -20,9 +20,12 @@ export async function POST(request: Request) {
           UPDATE "SiteEvent" SET "durationMs" = GREATEST(COALESCE("durationMs", 0), ${event.durationMs})
           WHERE "id" = ${event.id} AND "visitorId" = ${event.visitorId} AND "type" = 'PageView'`;
       } else if (event) {
-        const { id, type, path, productId, productName, valueCents, visitorId, sessionId, referrer } = event;
+        const { id, type, path, productId, productName, valueCents, visitorId, sessionId, referrer, fbclid, campaign, medium } =
+          event;
         await prisma.siteEvent.createMany({
-          data: [{ ...(id ? { id } : {}), type, path, productId, productName, valueCents, visitorId, sessionId, referrer }],
+          data: [
+            { ...(id ? { id } : {}), type, path, productId, productName, valueCents, visitorId, sessionId, referrer, fbclid, campaign, medium },
+          ],
           skipDuplicates: true,
         });
       }

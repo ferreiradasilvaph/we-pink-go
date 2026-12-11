@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { getDotfyMode, type PaymentStatus } from "@/lib/dotfy";
 import { ORDER_STATUS_LABEL } from "@/lib/orders";
 import { computeMetrics, METRIC_PERIODS, periodStart, resolvePeriod, type Ranked } from "@/lib/metrics";
+import { loadMetaAdVisits } from "@/lib/site-analytics-db";
+import { formatRate } from "@/lib/site-analytics";
+import { parseTrackingData } from "@/lib/meta-capi";
 import { formatBRL } from "@pinkgo/shared/ui/lib/money";
 
 export const metadata: Metadata = { title: "Métricas" };
@@ -19,15 +22,20 @@ export default async function AdminMetricsPage(props: PageProps<"/admin/metricas
   const start = periodStart(period.days);
 
   // Só pedidos do modo de pagamento em uso: em produção (live), pedidos do pagamento simulado ficam de fora.
-  const orders = await prisma.order.findMany({
-    where: { checkoutMode: mode, OR: [{ createdAt: { gte: start } }, { paidAt: { gte: start } }] },
-    select: {
-      status: true, totalCents: true, shippingCents: true, state: true, customerEmail: true,
-      createdAt: true, paidAt: true, dispatchedAt: true,
-      items: { select: { productId: true, name: true, quantity: true, priceCents: true } },
-    },
-  });
+  const [orders, ads] = await Promise.all([
+    prisma.order.findMany({
+      where: { checkoutMode: mode, OR: [{ createdAt: { gte: start } }, { paidAt: { gte: start } }] },
+      select: {
+        status: true, totalCents: true, shippingCents: true, state: true, customerEmail: true,
+        createdAt: true, paidAt: true, dispatchedAt: true, trackingData: true,
+        items: { select: { productId: true, name: true, quantity: true, priceCents: true } },
+      },
+    }),
+    loadMetaAdVisits(start),
+  ]);
   const m = computeMetrics(orders, period.days);
+  // Pedido vindo de anúncio: o navegador do comprador tinha o cookie de clique da Meta (_fbc) no checkout.
+  const am = computeMetrics(orders.filter((o) => !!parseTrackingData(o.trackingData).fbc), period.days);
   const maxRevenue = Math.max(1, ...m.days.map((d) => d.revenueCents));
   const labelEvery = Math.ceil(m.days.length / 10);
 
@@ -71,6 +79,51 @@ export default async function AdminMetricsPage(props: PageProps<"/admin/metricas
         <Card label="Cancelados ou recusados" value={String(m.canceled)} hint="Pix expirado ou pagamento recusado" />
         <Card label="Pagos a enviar" value={String(m.toShip)} hint="Pagos, sem envio marcado" href="/admin/pedidos" />
       </div>
+
+      <section className="space-y-3" aria-labelledby="anuncios">
+        <div>
+          <h2 id="anuncios" className="font-display font-bold text-2xl">Anúncios no Facebook e Instagram</h2>
+          <p className="text-sm text-ink-soft">
+            Quem chegou à loja por um clique vindo da Meta e o que aconteceu com os pedidos dessas pessoas.
+          </p>
+        </div>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <Card label="Cliques que chegaram" value={String(ads.clicks)} hint="Páginas abertas por um link do Facebook/Instagram" />
+          <Card label="Visitas" value={String(ads.sessions)} hint={ads.visitors === 1 ? "1 visitante" : `${ads.visitors} visitantes diferentes`} />
+          <Card label="Viram um produto" value={String(ads.productViewSessions)} hint={`${formatRate(ads.productViewSessions, ads.sessions)} das visitas`} />
+          <Card label="Compras em andamento" value={String(ads.checkoutSessions)} hint="Visitas que abriram o checkout" />
+          <Card label="Compras finalizadas" value={String(am.paidOrders)} hint={`${formatBRL(am.revenueCents)} em receita`} />
+          <Card label="Pendentes" value={String(am.awaiting)} hint="Pix gerado e ainda não pago" />
+          <Card label="Pagas a enviar" value={String(am.toShip)} hint="Pagas, sem envio marcado" href="/admin/pedidos" />
+          <Card label="Canceladas ou recusadas" value={String(am.canceled)} hint={`${am.createdOrders} ${am.createdOrders === 1 ? "pedido criado" : "pedidos criados"} por anúncio`} />
+        </div>
+        <div className="overflow-x-auto rounded-3xl bg-white">
+          <table className="w-full text-sm">
+            <thead className="text-left text-ink-soft">
+              <tr className="[&>th]:px-4 [&>th]:py-3 border-b border-pink-soft">
+                <th>Campanha</th><th>Cliques</th><th>Visitas</th><th>Abriram o checkout</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ads.campaigns.map((c) => (
+                <tr key={c.campaign || "-"} className="[&>td]:px-4 [&>td]:py-3 border-b border-pink-soft/60">
+                  <td>{c.campaign || "Sem campanha identificada"}</td>
+                  <td>{c.clicks}</td><td>{c.sessions}</td><td>{c.checkoutSessions}</td>
+                </tr>
+              ))}
+              {ads.campaigns.length === 0 && (
+                <tr><td colSpan={4} className="px-4 py-8 text-center text-ink-soft">Nenhuma visita vinda do Facebook ou Instagram no período.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-ink-soft">
+          Os cliques são os que chegaram à loja, contados aqui; o total de cliques e o custo de cada anúncio ficam no
+          Gerenciador de Anúncios da Meta. Links de posts comuns do Facebook/Instagram também entram nesta conta. Para
+          separar por campanha, coloque <code>utm_campaign</code> nos parâmetros de URL do anúncio. As compras são
+          ligadas ao anúncio pelo cookie de clique da Meta, que dura 90 dias.
+        </p>
+      </section>
 
       <section className="space-y-3" aria-labelledby="receita-dia">
         <h2 id="receita-dia" className="font-display font-bold text-2xl">Receita por dia</h2>

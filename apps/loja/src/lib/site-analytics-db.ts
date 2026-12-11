@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { isMetaSource } from "./site-analytics";
 
 // Consultas do painel /admin/visitas. Os dias são contados no horário de Brasília (UTC-3).
 
@@ -85,5 +86,66 @@ export async function loadVisitMetrics(start: Date, checkoutMode: string) {
       sold: soldBy.get(p.productId) ?? 0,
     })),
     sources: sources.map((s): VisitSource => ({ source: s.source, sessions: n(s.sessions) })),
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Visitas vindas do Facebook/Instagram (seção "Anúncios" em /admin/metricas).
+// Uma visita (sessão) conta como vinda da Meta quando alguma página dela foi aberta com ?fbclid= ou
+// quando a origem (utm_source ou site de onde veio) é do Facebook/Instagram.
+// ----------------------------------------------------------------------------
+
+export type MetaAdVisits = {
+  /** Páginas abertas por um clique com fbclid: cada uma é um clique que chegou à loja. */
+  clicks: number;
+  sessions: number;
+  visitors: number;
+  productViewSessions: number;
+  addToCartSessions: number;
+  checkoutSessions: number;
+  campaigns: { campaign: string; clicks: number; sessions: number; checkoutSessions: number }[];
+};
+
+export async function loadMetaAdVisits(start: Date): Promise<MetaAdVisits> {
+  const rows = await prisma.$queryRaw<
+    { sessionId: string; visitorId: string; clicks: bigint; refs: string[] | null; campaign: string | null; types: string[] }[]
+  >`
+    SELECT "sessionId", MIN("visitorId") "visitorId",
+      COUNT(*) FILTER (WHERE "fbclid") clicks,
+      ARRAY_AGG(DISTINCT "referrer") FILTER (WHERE "referrer" IS NOT NULL) refs,
+      MAX("campaign") campaign,
+      ARRAY_AGG(DISTINCT "type") types
+    FROM "SiteEvent" WHERE "createdAt" >= ${start} GROUP BY "sessionId"`;
+
+  const visitors = new Set<string>();
+  const campaigns = new Map<string, { campaign: string; clicks: number; sessions: number; checkoutSessions: number }>();
+  let clicks = 0, sessions = 0, productViewSessions = 0, addToCartSessions = 0, checkoutSessions = 0;
+
+  for (const r of rows) {
+    const c = n(r.clicks);
+    if (c === 0 && !(r.refs ?? []).some(isMetaSource)) continue;
+    sessions++;
+    clicks += c;
+    visitors.add(r.visitorId);
+    const checkout = r.types.includes("InitiateCheckout");
+    if (r.types.includes("ViewContent")) productViewSessions++;
+    if (r.types.includes("AddToCart")) addToCartSessions++;
+    if (checkout) checkoutSessions++;
+    const key = r.campaign ?? "";
+    const row = campaigns.get(key) ?? { campaign: key, clicks: 0, sessions: 0, checkoutSessions: 0 };
+    row.clicks += c;
+    row.sessions++;
+    if (checkout) row.checkoutSessions++;
+    campaigns.set(key, row);
+  }
+
+  return {
+    clicks,
+    sessions,
+    visitors: visitors.size,
+    productViewSessions,
+    addToCartSessions,
+    checkoutSessions,
+    campaigns: [...campaigns.values()].sort((a, b) => b.sessions - a.sessions).slice(0, 10),
   };
 }

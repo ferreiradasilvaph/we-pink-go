@@ -48,6 +48,16 @@ function source() {
   }
 }
 
+/** Dados de anúncio da URL de chegada: clique vindo do Facebook/Instagram (fbclid) e campanha (utm). */
+function adParams() {
+  const q = new URLSearchParams(window.location.search);
+  return {
+    fb: q.has("fbclid") ? 1 : undefined,
+    camp: q.get("utm_campaign")?.slice(0, 100) || undefined,
+    med: q.get("utm_medium")?.slice(0, 40) || undefined,
+  };
+}
+
 export function recordSiteEvent(event: SiteEventInput) {
   try {
     if (typeof window === "undefined" || navigator.webdriver) return;
@@ -57,6 +67,7 @@ export function recordSiteEvent(event: SiteEventInput) {
       vid: stored(window.localStorage, VISITOR_KEY),
       sid: stored(window.sessionStorage, SESSION_KEY),
       ref: event.t === "PageView" ? source() : undefined,
+      ...(event.t === "PageView" ? adParams() : {}),
     });
     if (navigator.sendBeacon?.(ENDPOINT, body)) return;
     void fetch(ENDPOINT, { method: "POST", body, keepalive: true }).catch(() => {});

@@ -21,6 +21,9 @@ export type ParsedTrack =
       visitorId: string;
       sessionId: string;
       referrer: string | null;
+      fbclid: boolean;
+      campaign: string | null;
+      medium: string | null;
     }
   | { kind: "duration"; id: string; visitorId: string; durationMs: number };
 
@@ -74,7 +77,17 @@ export function parseTrackPayload(raw: string): ParsedTrack | null {
     visitorId,
     sessionId,
     referrer: text(b.ref, 100)?.toLowerCase() ?? null,
+    fbclid: b.t === "PageView" && (b.fb === 1 || b.fb === true),
+    campaign: b.t === "PageView" ? text(b.camp, 100) : null,
+    medium: b.t === "PageView" ? (text(b.med, 40)?.toLowerCase() ?? null) : null,
   };
+}
+
+const META_SOURCE_RE = /^(fb|ig|facebook|instagram|meta|an|audience[_-]?network|messenger|threads)$|(^|\.)(facebook|instagram|fb|messenger|threads)\.(com|net|me)$/;
+
+/** A origem gravada (utm_source ou domínio de onde veio) é do Facebook/Instagram? */
+export function isMetaSource(referrer: string | null | undefined) {
+  return !!referrer && META_SOURCE_RE.test(referrer.trim().toLowerCase());
 }
 
 /** 83000 → "1min 23s"; 9000 → "9s". */
